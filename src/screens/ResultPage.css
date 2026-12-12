@@ -1,0 +1,219 @@
+/* The desk sinks back a little while the new page lands on it. */
+.behind {
+  animation: sink 0.9s var(--smooth) forwards;
+}
+
+@keyframes sink {
+  to {
+    filter: brightness(0.55);
+  }
+}
+
+.result {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--edge) 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+  /* Swings down from the top edge, like a fresh paper laid on the desk. */
+  transform-origin: top;
+  animation: swing 0.95s var(--smooth);
+}
+
+@keyframes swing {
+  from {
+    transform: perspective(1600px) rotateX(-92deg);
+  }
+  to {
+    transform: perspective(1600px) rotateX(0);
+  }
+}
+
+.result-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--ink);
+  font-size: 0.875rem;
+}
+
+.result-name {
+  margin-right: auto;
+  font: 400 1.5rem / 1 var(--name);
+  letter-spacing: -0.01em;
+}
+
+.result button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.result-top button:hover {
+  border-color: var(--ink);
+}
+
+.result-page {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(18rem, 1fr);
+  grid-template-rows: auto minmax(17rem, 1fr);
+  gap: 1.5rem 2.5rem;
+  padding-top: 1.5rem;
+}
+
+.result-story {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.result h2 {
+  font: 400 clamp(2.75rem, 7.4vw, 7.5rem) / 0.94 var(--serif);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  outline: none;
+  animation: print 0.9s 0.45s var(--smooth) backwards;
+}
+
+.result-summary {
+  max-width: 42em;
+  font: 400 1.25rem / 1.4 var(--serif);
+}
+
+/* Cropped close on the face, like a photo in a paper. */
+.result-picture {
+  height: clamp(14rem, 34vh, 21rem);
+  background: var(--ink);
+  mask: var(--art) 46% 34% / 128% no-repeat;
+}
+
+/* ---------- Report card ---------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ink);
+}
+
+.stamp {
+  align-self: flex-start;
+  padding: 0.3rem 0.85rem 0.4rem;
+  border: 3px double;
+  border-radius: 4px;
+  font: 600 1.875rem / 1.1 var(--serif);
+  letter-spacing: -0.02em;
+  rotate: -2.5deg;
+  animation: stamp 0.35s 1.7s cubic-bezier(0.3, 0, 0.3, 1.4) backwards;
+}
+
+.stamp.met {
+  color: var(--gain);
+}
+
+.stamp.missed {
+  color: var(--loss);
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+.card-goal {
+  margin-top: 0.75rem;
+  font: 400 1.25rem / 1.3 var(--serif);
+}
+
+.card-note {
+  margin-top: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.card dl {
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.card dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.card dd {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.card-buttons {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.card-buttons button {
+  padding: 0.75rem 1rem;
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+.card-buttons button:first-child,
+.card-buttons button:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.card-buttons button:first-child:hover {
+  color: var(--ink);
+  background: transparent;
+}
+
+@media (max-width: 800px) {
+  .result-top {
+    flex-wrap: wrap;
+  }
+
+  .result-name {
+    width: 100%;
+  }
+
+  .result-top button {
+    margin-left: auto;
+  }
+
+  .result-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .result h2 {
+    font-size: 14vw;
+  }
+
+  /* Room for the whole head. */
+  .result-picture {
+    height: 84vw;
+    mask: var(--art) center top / 100% no-repeat;
+  }
+
+  /* The grade matters more than the chart on a small screen. */
+  .result-page .return {
+    order: 1;
+  }
+}

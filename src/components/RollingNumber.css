@@ -1,0 +1,34 @@
+.rolling {
+  position: relative;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rolling-plain {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.rolling-characters {
+  display: inline-flex;
+  line-height: 1.2;
+  white-space: pre;
+}
+
+.rolling-digit {
+  height: 1.2em;
+  overflow: hidden;
+}
+
+/* Short enough to finish before the next tick at 5x speed. */
+.rolling-digit > span {
+  display: block;
+  transition: transform 0.18s var(--smooth);
+}
+
+.rolling-digit > span > span {
+  display: block;
+}

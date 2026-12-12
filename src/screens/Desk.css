@@ -1,0 +1,387 @@
+.desk {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 0 var(--edge) 1.5rem;
+  border-top: 1px solid var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.desk h2 {
+  font: 500 1.25rem / 1.2 var(--serif);
+  letter-spacing: -0.01em;
+}
+
+.desk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--ink);
+  font-size: 0.875rem;
+}
+
+.desk-name {
+  margin-right: auto;
+  font: 400 1.5rem / 1 var(--name);
+  letter-spacing: -0.01em;
+}
+
+.desk-bar button,
+.desk-bar select {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  transition: border-color 0.2s;
+}
+
+.desk-bar button:hover:enabled,
+.desk-bar select:hover:enabled {
+  border-color: var(--ink);
+}
+
+.desk-bar .desk-play {
+  min-width: 7.5rem;
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+.desk-columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(17rem, 1.15fr) minmax(0, 2.4fr) minmax(15rem, 1fr);
+}
+
+.desk-columns > * {
+  padding: 1.25rem 0;
+}
+
+/* ---------- Share prices ---------- */
+
+.desk-columns > .shares {
+  display: flex;
+  flex-direction: column;
+  padding-right: 1.5rem;
+}
+
+.share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  width: calc(100% + 1.5rem);
+  margin-inline: -0.75rem;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  text-align: left;
+  transition: background 0.25s;
+}
+
+.shares > h2 {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.share:hover {
+  background: var(--paper-deep);
+}
+
+/* The chosen share, which the chart and the order form follow. */
+.share[aria-pressed='true'] {
+  background: var(--paper-deep);
+}
+
+.share-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-price {
+  justify-self: end;
+}
+
+.share-sector {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.share .change {
+  text-align: right;
+  font-size: 0.8125rem;
+}
+
+.change {
+  white-space: nowrap;
+}
+
+.change > span {
+  font-size: 0.7em;
+}
+
+/* ---------- Lead story and chart ---------- */
+
+.desk-columns > .lead {
+  display: flex;
+  flex-direction: column;
+  padding-inline: 1.5rem;
+  border-inline: 1px solid var(--rule);
+}
+
+/* A fixed height, so a long headline never pushes anything around. */
+.story {
+  height: 13.5rem;
+  overflow: hidden;
+}
+
+.story-label {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.story-headline {
+  margin-top: 0.35rem;
+  padding-bottom: 0.15em;
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  text-wrap: balance;
+  animation: print 0.7s var(--smooth);
+}
+
+.story-headline.small {
+  font-size: clamp(2rem, 3.6vw, 3.75rem);
+}
+
+.story-headline.medium {
+  font-size: clamp(2.25rem, 4.2vw, 4.25rem);
+}
+
+.story-headline.large {
+  font-size: clamp(2.5rem, 5.2vw, 5.25rem);
+}
+
+.story-headline.huge {
+  font-size: clamp(3rem, 6.4vw, 6.25rem);
+  font-weight: 600;
+}
+
+@keyframes print {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.35em);
+  }
+  to {
+    clip-path: inset(0 0 -10% 0);
+    transform: none;
+  }
+}
+
+.chart-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.chart-title p {
+  font-weight: 600;
+}
+
+.chart-space {
+  flex: 1;
+  min-height: 16rem;
+  padding: 0.75rem 0;
+  display: grid;
+}
+
+.chart-foot {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- Money and orders ---------- */
+
+.desk-columns > .order {
+  padding-left: 1.5rem;
+}
+
+.money {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.money > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
+.money > .money-total {
+  display: block;
+}
+
+.money-total dt {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.money-total dd {
+  font-size: clamp(1.375rem, 1.75vw, 1.75rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.money > .money-goal {
+  display: block;
+}
+
+.money-goal dt {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.money-goal dd span {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.order-form {
+  margin-top: 1.5rem;
+}
+
+.order-owned,
+.order-cost {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.order-form label {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.order-form input {
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  background: none;
+  font-size: 1.5rem;
+}
+
+.order-cost {
+  min-height: 2.7rem;
+}
+
+/* Room for three lines, so buying doesn't push the buttons down. */
+.order-owned {
+  min-height: 4rem;
+}
+
+.order-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+  margin-top: 0.5rem;
+}
+
+.order-buttons button {
+  padding: 0.85rem;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  transition: scale 0.2s var(--smooth);
+}
+
+.order-buttons button + button {
+  background: none;
+  color: var(--ink);
+}
+
+.order-buttons button:active:enabled {
+  scale: 0.97;
+}
+
+.order-message {
+  min-height: 3rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 1080px) {
+  .desk-columns {
+    grid-template-columns: minmax(0, 1.9fr) minmax(14rem, 1fr);
+  }
+
+  .desk-columns > .lead {
+    padding-left: 0;
+    border-left: 0;
+    order: -1;
+  }
+
+  .desk-columns > .order {
+    order: -1;
+  }
+
+  .desk-columns > .shares {
+    grid-column: 1 / -1;
+    padding-right: 0;
+    border-top: 1px solid var(--ink);
+  }
+}
+
+@media (max-width: 800px) {
+  .desk-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-name {
+    width: 100%;
+  }
+
+  .desk-bar {
+    gap: 0.5rem 0.75rem;
+  }
+
+  .desk-columns > .lead,
+  .desk-columns > .order {
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .desk-columns > .order {
+    border-top: 1px solid var(--ink);
+  }
+
+  .story {
+    height: 11rem;
+  }
+}

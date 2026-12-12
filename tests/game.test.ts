@@ -2,16 +2,18 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { stocks } from '../src/data/stocks.ts'
 import { formatPercent, formatRupees } from '../src/engine/format.ts'
 import {
+  getMarkets,
   getResult,
-  getScenarioReveal,
   startChallenge,
   startPractice,
   switchScenario,
   tickGame,
   trade,
   type Game,
+  type PracticeScenario,
 } from '../src/engine/game.ts'
 import { isRoundOver } from '../src/engine/market.ts'
 import {
@@ -22,6 +24,7 @@ import {
   type Order,
   type Portfolio,
 } from '../src/engine/portfolio.ts'
+import { getGoal, getReport } from '../src/engine/report.ts'
 
 function order(type: 'buy' | 'sell', quantity: number, price: number): Order {
   return { tick: 0, type, symbol: 'TRCS', quantity, price }
@@ -121,9 +124,12 @@ test('the result adds up: doing nothing returns 0%, and fees count as a loss', (
 
 test('a challenge stays secret until the end and cannot be switched', () => {
   const game = startChallenge(11)
-  assert.equal(getScenarioReveal(game), null)
+  assert.equal(getMarkets(game), null)
+  assert.equal(getGoal(game), null)
+  assert.equal(getReport(game), null)
   assert.equal(switchScenario(game, 'Crash'), game)
-  assert.equal(typeof getScenarioReveal(playRound(game)), 'string')
+  assert.ok(getMarkets(playRound(game))!.length > 0)
+  assert.ok(getReport(playRound(game)))
 })
 
 test('a challenge picks all five scenarios about equally', () => {
@@ -136,9 +142,64 @@ test('a challenge picks all five scenarios about equally', () => {
   for (const count of Object.values(counts)) assert.ok(count > 850 && count < 1150)
 })
 
-test('practice shows its market and can switch', () => {
-  const game = switchScenario(startPractice('Bull Market', 1), 'Sideways')
-  assert.equal(getScenarioReveal(game), 'Sideways')
+test('practice lists every market it went through', () => {
+  // Choosing again before the first tick just replaces the choice.
+  let game = switchScenario(startPractice('Bull Market', 1), 'Sideways')
+  assert.deepEqual(getMarkets(game), ['Sideways'])
+  assert.equal(getGoal(game), 'End with a profit after fees')
+
+  game = switchScenario(tickGame(game), 'Crash')
+  game = switchScenario(tickGame(game), 'Crash')
+  assert.deepEqual(getMarkets(game), ['Sideways', 'Crash'])
+  assert.equal(getGoal(game), 'Beat buy and hold')
+
+  const finished = playRound(game)
+  assert.equal(switchScenario(finished, 'Bull Market'), finished)
+})
+
+// Spends a share of the starting cash equally on every stock.
+function buyEverything(game: Game, share: number): Game {
+  for (const stock of stocks) {
+    const quantity = Math.floor((1000000 * share) / stocks.length / stock.startingPrice)
+    const result = trade(game, 'buy', stock.symbol, quantity)
+    assert.ok(result.ok)
+    game = result.game
+  }
+  return game
+}
+
+test('the record matches the final result, and buying everything tracks buy and hold', () => {
+  const game = playRound(buyEverything(startPractice('Bull Market', 3), 0.99))
+  const report = getReport(game)!
+  assert.equal(game.record.you.length, 301)
+  assert.ok(Math.abs(report.yourReturn - getResult(game).returnPercent) < 1e-9)
+  assert.ok(Math.abs(report.yourReturn - report.holdReturn) < 2)
+  assert.equal(report.investedTicks, 300)
+})
+
+test('a round with too little invested is not graded', () => {
+  const idle = getReport(playRound(startPractice('Bear Market', 2)))!
+  assert.equal(idle.verdict, 'not graded')
+  assert.equal(idle.investedTicks, 0)
+  assert.equal(getReport(playRound(buyEverything(startPractice('Bear Market', 2), 0.3)))!.verdict, 'not graded')
+})
+
+// Makes a finished-looking round with chosen results, to test the grading alone.
+function grade(scenario: PracticeScenario, you: number[], hold: number, investedTicks = 150) {
+  const game = startPractice(scenario, 1)
+  return getReport({ ...game, record: { you, hold: [0, hold], investedTicks } })!.verdict
+}
+
+test('each market is graded by its own goal', () => {
+  assert.equal(grade('Bull Market', [0, 51], 50), 'met')
+  assert.equal(grade('Bull Market', [0, 49], 50), 'missed')
+  assert.equal(grade('Bear Market', [0, -20], -37), 'met')
+  assert.equal(grade('Bear Market', [0, -38], -37), 'missed')
+  assert.equal(grade('Crash', [0, 20, 8.1, 30], 0), 'met') // falls 9.9% from its high
+  assert.equal(grade('Crash', [0, 20, 7, 30], 0), 'missed') // falls 10.8%
+  assert.equal(grade('Sideways', [0, 0.5], 10), 'met')
+  assert.equal(grade('Sideways', [0, -0.5], -10), 'missed')
+  assert.equal(grade('Bull Market', [0, 51], 50, 149), 'not graded')
 })
 
 test('numbers use Indian grouping and never show -0.00', () => {

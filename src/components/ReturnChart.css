@@ -1,0 +1,85 @@
+.return {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.return-area {
+  position: relative;
+  flex: 1;
+  min-height: 15rem;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.return-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 0 1rem;
+}
+
+.return-under {
+  clip-path: circle(0);
+  pointer-events: none;
+}
+
+.return-title {
+  font: 400 1.5rem / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+}
+
+.return-title strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.return svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin-top: 0.5rem;
+  overflow: visible;
+  /* The lines are drawn from left to right once the page has landed. */
+  animation: draw 1.6s 0.8s var(--smooth) backwards;
+}
+
+.return path,
+.return line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.return-line {
+  stroke-width: 2;
+}
+
+.return-faint {
+  stroke-width: 1;
+  stroke-opacity: 0.5;
+}
+
+.return-start {
+  stroke-opacity: 0.45;
+  stroke-dasharray: 2 4;
+}
+
+.return figcaption {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+@keyframes draw {
+  from {
+    clip-path: inset(-5% 100% -5% 0);
+  }
+  to {
+    clip-path: inset(-5% 0 -5% 0);
+  }
+}

@@ -1,0 +1,60 @@
+.trades {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 12rem;
+  margin-top: 1.75rem;
+}
+
+.trades h2 {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.trades-empty {
+  padding-top: 0.7rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+/* The list scrolls inside the space that is left, so a busy trader doesn't
+   make the whole desk longer. */
+.trades-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+.trades ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trades li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.875rem;
+  animation: print 0.5s var(--smooth);
+}
+
+.trades li > :nth-child(even) {
+  text-align: right;
+}
+
+.trades small {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 1080px) {
+  .trades-scroll {
+    flex: none;
+    max-height: 20rem;
+  }
+}

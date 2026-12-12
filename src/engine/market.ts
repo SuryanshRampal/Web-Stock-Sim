@@ -17,6 +17,7 @@ const MIN_PRICE = 1
 export interface NewsItem {
   tick: number
   headline: string
+  impactPercent: number // the screen prints bigger news bigger
 }
 
 export interface Market {
@@ -92,7 +93,8 @@ export function applyEvent(market: Market, event: NewsEvent): void {
 function addRandomEvent(market: Market): void {
   const event = events[randomWhole(market, 0, events.length - 1)]
   applyEvent(market, event)
-  market.news.unshift({ tick: market.tick, headline: event.headline })
+  const { headline, impactPercent } = event
+  market.news.unshift({ tick: market.tick, headline, impactPercent })
 }
 
 // Moves a price by a percentage. 2 turns Rs 100 into Rs 102.

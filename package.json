@@ -12,6 +12,9 @@
     "measure": "node tests/measure.ts"
   },
   "dependencies": {
+    "@fontsource-variable/libre-franklin": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource/rozha-one": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

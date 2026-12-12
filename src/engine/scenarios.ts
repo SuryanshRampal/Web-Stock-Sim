@@ -77,12 +77,6 @@ export function nextMarketMove(
   }
 }
 
-// The text for the end of the round, like "Realistic (Bull Market -> Sideways)".
-export function describeScenario(scenario: Scenario): string {
-  if (scenario.name !== 'Realistic') return scenario.name
-  return `Realistic (${scenario.history.join(' -> ')})`
-}
-
 // Chances: Bull 35%, Sideways 35%, Bear 25%, Crash 5%.
 function pickHiddenScenario(
   current: Scenario | null,

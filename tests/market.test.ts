@@ -14,7 +14,7 @@ import {
   triggerEvent,
   type Market,
 } from '../src/engine/market.ts'
-import { describeScenario, type ScenarioName } from '../src/engine/scenarios.ts'
+import type { ScenarioName } from '../src/engine/scenarios.ts'
 
 const allScenarios: ScenarioName[] = ['Bull Market', 'Bear Market', 'Sideways', 'Crash', 'Realistic']
 
@@ -144,6 +144,5 @@ test('the Realistic reveal lists the hidden markets with no repeats in a row', (
     const crashesListed = scenario.history.filter((name) => name === 'Crash').length
     assert.equal(findCrashes(createMarket('Realistic', seed)).length, crashesListed)
     scenario.history.forEach((name, i) => assert.notEqual(name, scenario.history[i - 1]))
-    assert.equal(describeScenario(scenario), `Realistic (${scenario.history.join(' -> ')})`)
   }
 })

@@ -9,6 +9,11 @@ const twoDecimals = new Intl.NumberFormat('en-IN', {
   signDisplay: 'negative',
 })
 
+// Just the number, for tables where "Rs" on every row would be clutter.
+export function formatNumber(amount: number): string {
+  return twoDecimals.format(amount)
+}
+
 export function formatRupees(amount: number): string {
   return `Rs ${twoDecimals.format(amount)}`
 }

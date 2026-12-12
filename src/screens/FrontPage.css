@@ -1,0 +1,144 @@
+.front {
+  position: relative;
+  height: 100svh;
+  min-height: 640px;
+  overflow: hidden;
+  /* Sideways drags move the ink on a phone. Up and down still scrolls. */
+  touch-action: pan-y;
+}
+
+.night-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: circle(0);
+}
+
+.edition {
+  position: absolute;
+  inset: 0;
+  padding: 0 var(--edge);
+}
+
+.folio {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  height: 2.75rem;
+  border-bottom: 1px solid;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* The name runs the full width of the page. */
+.masthead {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  white-space: nowrap;
+  padding-top: 0.14em;
+  font: 400 9.3vw / 1.06 var(--name);
+  letter-spacing: -0.015em;
+}
+
+/* The drawing is only a stencil. The page supplies the colour of the lines. */
+.portrait {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(86svh, 64vw);
+  aspect-ratio: 1;
+  translate: -47% 3%;
+  background: var(--ink);
+  mask: var(--art) center / contain no-repeat;
+}
+
+.splash {
+  position: absolute;
+  left: var(--edge);
+  bottom: clamp(1.5rem, 5vh, 3.5rem);
+  width: min(27vw, 26rem);
+  font: 400 clamp(2.25rem, 4.3vw, 4.5rem) / 0.98 var(--serif);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.intro {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(1.5rem, 5vh, 3.5rem);
+  width: min(23vw, 20rem);
+  font: 400 1.1875rem / 1.4 var(--serif);
+}
+
+.intro-buttons {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1.5rem;
+}
+
+.intro-buttons button {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font: 600 0.9375rem / 1.2 var(--sans);
+  transition: background 0.2s, color 0.2s;
+}
+
+.solid {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.outline {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.solid:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.outline:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+@media (max-width: 800px) {
+  .front {
+    min-height: 620px;
+  }
+
+  /* No room for both, and the note matters more. */
+  .folio-date {
+    display: none;
+  }
+
+  .portrait {
+    top: 5.5rem;
+    bottom: auto;
+    width: min(112vw, 58svh);
+    translate: -47% 0;
+  }
+
+  .splash {
+    bottom: 15.75rem;
+    width: auto;
+    right: var(--edge);
+    font-size: clamp(2.25rem, 10.5vw, 3.5rem);
+    max-width: 10em;
+  }
+
+  .intro {
+    left: var(--edge);
+    bottom: 1.25rem;
+    width: auto;
+    font-size: 1.0625rem;
+  }
+
+  .intro-buttons {
+    margin-top: 1rem;
+  }
+}

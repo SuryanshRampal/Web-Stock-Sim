@@ -1,9 +1,117 @@
-/* Bare minimum for now. The real look comes in the design step. */
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
+/* Colours, fonts and basics shared by every screen. */
+
+/* The day edition: dark ink on salmon paper, with the bull. */
+:root,
+.day {
+  --paper: #f6e0d2;
+  --paper-deep: #efd2c0;
+  --ink: #1e1715;
+  --ink-soft: #66524a;
+  --rule: rgb(30 23 21 / 0.22);
+
+  /* Only for gains and losses, so colour always means something. */
+  --gain: #0b6245;
+  --loss: #a62b1f;
+
+  --art: url('/art/bull.png');
 }
 
-main {
-  padding: 2rem;
+/* The night edition: the same page with the colours swapped, and the bear.
+   Anything inside an element with this class changes by itself. */
+.night {
+  --paper: #1c1412;
+  --paper-deep: #33241f;
+  --ink: #f6e0d2;
+  --ink-soft: #c9aa9b;
+  --rule: rgb(246 224 210 / 0.28);
+  --gain: #7fd1a8;
+  --loss: #f2937f;
+  --art: url('/art/bear.png');
+}
+
+.day,
+.night {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+:root {
+  --name: 'Rozha One', Georgia, serif; /* only for the newspaper's name */
+  --serif: 'Newsreader Variable', Georgia, serif;
+  --sans: 'Libre Franklin Variable', 'Helvetica Neue', sans-serif;
+
+  --edge: clamp(1rem, 3vw, 3rem); /* space at the sides of the page */
+  --smooth: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.gain {
+  color: var(--gain);
+}
+
+.loss {
+  color: var(--loss);
+}
+
+/* For people who have asked their computer for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
