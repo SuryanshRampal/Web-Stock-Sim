@@ -1,0 +1,18 @@
+// Turns numbers into text for the screen. Full precision is kept everywhere
+// else, and numbers are rounded only here.
+
+// Indian grouping, like 10,00,000.00. The "negative" setting means a tiny loss
+// shows as 0.00 and not -0.00.
+const twoDecimals = new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: 'negative',
+})
+
+export function formatRupees(amount: number): string {
+  return `Rs ${twoDecimals.format(amount)}`
+}
+
+export function formatPercent(percent: number): string {
+  return `${twoDecimals.format(percent)}%`
+}

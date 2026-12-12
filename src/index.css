@@ -1,0 +1,9 @@
+/* Bare minimum for now. The real look comes in the design step. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  padding: 2rem;
+}

@@ -1,0 +1,148 @@
+// Checks trading and rounds. Run with: npm test
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { formatPercent, formatRupees } from '../src/engine/format.ts'
+import {
+  getResult,
+  getScenarioReveal,
+  startChallenge,
+  startPractice,
+  switchScenario,
+  tickGame,
+  trade,
+  type Game,
+} from '../src/engine/game.ts'
+import { isRoundOver } from '../src/engine/market.ts'
+import {
+  createPortfolio,
+  getHoldingProfit,
+  getTotalValue,
+  placeOrder,
+  type Order,
+  type Portfolio,
+} from '../src/engine/portfolio.ts'
+
+function order(type: 'buy' | 'sell', quantity: number, price: number): Order {
+  return { tick: 0, type, symbol: 'TRCS', quantity, price }
+}
+
+// Places an order that should work, and returns the new portfolio.
+function mustTrade(portfolio: Portfolio, newOrder: Order): Portfolio {
+  const result = placeOrder(portfolio, newOrder)
+  assert.ok(result.ok)
+  return result.portfolio
+}
+
+// Places an order that should fail, and checks the message and that nothing changed.
+function mustFail(portfolio: Portfolio, newOrder: Order, message: string) {
+  const before = structuredClone(portfolio)
+  assert.deepEqual(placeOrder(portfolio, newOrder), { ok: false, message })
+  assert.deepEqual(portfolio, before)
+}
+
+function playRound(game: Game): Game {
+  while (!isRoundOver(game.market)) game = tickGame(game)
+  return game
+}
+
+test('buying takes the cost and a 0.1% fee from cash', () => {
+  const portfolio = mustTrade(createPortfolio(), order('buy', 10, 3000))
+  assert.equal(portfolio.cash, 1000000 - 30000 - 30)
+  assert.deepEqual(portfolio.holdings.TRCS, { quantity: 10, averagePrice: 3000 })
+  assert.equal(portfolio.trades[0].fee, 30)
+})
+
+test('buying more blends the average price, and selling keeps it', () => {
+  let portfolio = mustTrade(createPortfolio(), order('buy', 10, 100))
+  portfolio = mustTrade(portfolio, order('buy', 10, 120))
+  assert.deepEqual(portfolio.holdings.TRCS, { quantity: 20, averagePrice: 110 })
+  assert.equal(getHoldingProfit(portfolio.holdings.TRCS, 115), 100)
+
+  portfolio = mustTrade(portfolio, order('sell', 5, 200))
+  assert.deepEqual(portfolio.holdings.TRCS, { quantity: 15, averagePrice: 110 })
+
+  portfolio = mustTrade(portfolio, order('sell', 15, 200))
+  assert.deepEqual(portfolio.holdings, {})
+  assert.equal(portfolio.trades.length, 4)
+})
+
+test('buying then selling at the same price loses only the two fees', () => {
+  let portfolio = mustTrade(createPortfolio(), order('buy', 100, 1000))
+  portfolio = mustTrade(portfolio, order('sell', 100, 1000))
+  assert.equal(getTotalValue(portfolio, {}), 1000000 - 200)
+})
+
+test('spending exactly all the cash is allowed, and a rupee less is refused', () => {
+  const exact = { ...createPortfolio(), cash: 100100 } // 100 shares at 1000, plus a 100 fee
+  assert.equal(mustTrade(exact, order('buy', 100, 1000)).cash, 0)
+  mustFail(
+    { ...exact, cash: 100099 },
+    order('buy', 100, 1000),
+    'Not enough cash. You need Rs 1,00,100.00 but have Rs 1,00,099.00.',
+  )
+})
+
+test('bad orders are refused and change nothing', () => {
+  const portfolio = mustTrade(createPortfolio(), order('buy', 5, 100))
+  mustFail(portfolio, order('buy', 0, 100), 'Quantity must be more than zero.')
+  mustFail(portfolio, order('sell', -3, 100), 'Quantity must be more than zero.')
+  mustFail(portfolio, order('buy', 1.5, 100), 'Please enter a valid whole number.')
+  mustFail(portfolio, order('buy', NaN, 100), 'Please enter a valid whole number.')
+  mustFail(portfolio, order('sell', 6, 100), 'You only own 5 TRCS share(s).')
+  mustFail(createPortfolio(), order('sell', 1, 100), "You don't own any TRCS shares.")
+})
+
+test('a trade uses the current price, and is blocked when the round is over', () => {
+  let game = tickGame(startPractice('Bull Market', 9))
+  const price = game.market.prices.CYPLA
+  const result = trade(game, 'buy', 'CYPLA', 10)
+  assert.ok(result.ok)
+  game = result.game
+  assert.equal(game.portfolio.trades[0].price, price)
+  assert.equal(game.portfolio.trades[0].tick, 1)
+
+  assert.deepEqual(trade(game, 'buy', '', 1), { ok: false, message: 'Please select a stock first.' })
+  assert.deepEqual(trade(playRound(game), 'sell', 'CYPLA', 10), {
+    ok: false,
+    message: 'The round is over. Click New Round to play again.',
+  })
+})
+
+test('the result adds up: doing nothing returns 0%, and fees count as a loss', () => {
+  const idle = getResult(playRound(startPractice('Crash', 1)))
+  assert.deepEqual(idle, { totalValue: 1000000, profit: 0, returnPercent: 0, feesPaid: 0 })
+
+  const bought = trade(startPractice('Bull Market', 1), 'buy', 'HDBCBANK', 100)
+  assert.ok(bought.ok)
+  assert.equal(getResult(bought.game).profit, -100)
+  assert.equal(getResult(bought.game).feesPaid, 100)
+})
+
+test('a challenge stays secret until the end and cannot be switched', () => {
+  const game = startChallenge(11)
+  assert.equal(getScenarioReveal(game), null)
+  assert.equal(switchScenario(game, 'Crash'), game)
+  assert.equal(typeof getScenarioReveal(playRound(game)), 'string')
+})
+
+test('a challenge picks all five scenarios about equally', () => {
+  const counts: Record<string, number> = {}
+  for (let seed = 0; seed < 5000; seed++) {
+    const { name } = startChallenge(seed).market.scenario
+    counts[name] = (counts[name] ?? 0) + 1
+  }
+  assert.equal(Object.keys(counts).length, 5)
+  for (const count of Object.values(counts)) assert.ok(count > 850 && count < 1150)
+})
+
+test('practice shows its market and can switch', () => {
+  const game = switchScenario(startPractice('Bull Market', 1), 'Sideways')
+  assert.equal(getScenarioReveal(game), 'Sideways')
+})
+
+test('numbers use Indian grouping and never show -0.00', () => {
+  assert.equal(formatRupees(1000000), 'Rs 10,00,000.00')
+  assert.equal(formatRupees(-0.001), 'Rs 0.00')
+  assert.equal(formatPercent(-12.345), '-12.35%')
+})
