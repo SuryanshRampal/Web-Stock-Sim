@@ -62,7 +62,7 @@ function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
           <p>
             {saveWasBroken && 'Your saved round couldn’t be opened, so here’s a fresh start. '}
             You never know which market you’re in until it’s over. Trade eight stocks with
-            Rs&nbsp;10,00,000 of pretend money, and learn to handle a crash before a real one.
+            ₹10,00,000 of pretend money, and learn to handle a crash before a real one.
           </p>
         )}
         <div className="intro-buttons">

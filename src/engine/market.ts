@@ -7,6 +7,7 @@ import { events, type NewsEvent } from '../data/events.ts'
 import { stocks } from '../data/stocks.ts'
 import { nextRandom, randomBetween, randomWhole } from './random.ts'
 import { createScenario, nextMarketMove, type Scenario, type ScenarioName } from './scenarios.ts'
+import { FIRST_START, openingOn, type Opening } from './today.ts'
 
 export const ROUND_LENGTH = 300
 
@@ -22,18 +23,19 @@ export interface NewsItem {
 
 export interface Market {
   tick: number
+  opening: Opening // the day and prices the round started from
   prices: Record<string, number> // symbol -> current price
   scenario: Scenario
   news: NewsItem[] // newest first
   randomState: number
 }
 
-export function createMarket(scenarioName: ScenarioName, seed: number): Market {
+// Rounds on the website open today. Without an opening, a round starts from the same day
+// every time, which the tests need.
+export function createMarket(scenarioName: ScenarioName, seed: number, opening = openingOn(FIRST_START)): Market {
   const random = { randomState: seed }
   const scenario = createScenario(scenarioName, random, ROUND_LENGTH)
-  const prices: Record<string, number> = {}
-  for (const stock of stocks) prices[stock.symbol] = stock.startingPrice
-  return { tick: 0, prices, scenario, news: [], randomState: random.randomState }
+  return { tick: 0, opening, prices: { ...opening.prices }, scenario, news: [], randomState: random.randomState }
 }
 
 export function isRoundOver(market: Market): boolean {

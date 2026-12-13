@@ -94,6 +94,29 @@
 /* The chosen share, which the chart and the order form follow. */
 .share[aria-pressed='true'] {
   background: var(--paper-deep);
+  border-bottom-color: transparent;
+}
+
+/* Under the chosen share: the way to its own page. */
+.share-more {
+  margin-inline: -0.75rem;
+  padding: 0.1rem 0.75rem 0.8rem;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+a.share-more {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+}
+
+a.share-more:hover {
+  text-decoration-thickness: 2px;
 }
 
 .share-name {
@@ -116,14 +139,6 @@
 .share .change {
   text-align: right;
   font-size: 0.8125rem;
-}
-
-.change {
-  white-space: nowrap;
-}
-
-.change > span {
-  font-size: 0.7em;
 }
 
 /* ---------- Lead story and chart ---------- */
@@ -198,14 +213,8 @@
   font-weight: 600;
 }
 
-.chart-space {
-  flex: 1;
-  min-height: 16rem;
-  padding: 0.75rem 0;
-  display: grid;
-}
-
 .chart-foot {
+  margin-top: 0.75rem;
   display: flex;
   justify-content: space-between;
   padding-top: 0.5rem;

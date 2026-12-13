@@ -20,6 +20,7 @@ import {
 } from './portfolio.ts'
 import { randomWhole } from './random.ts'
 import type { ScenarioName } from './scenarios.ts'
+import type { Opening } from './today.ts'
 import { stocks } from '../data/stocks.ts'
 
 // Practice doesn't offer Realistic, because its point is that you don't know.
@@ -60,15 +61,15 @@ export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 32)
 }
 
-export function startPractice(scenario: PracticeScenario, seed: number): Game {
-  return createGame('practice', createMarket(scenario, seed), [scenario])
+export function startPractice(scenario: PracticeScenario, seed: number, opening?: Opening): Game {
+  return createGame('practice', createMarket(scenario, seed, opening), [scenario])
 }
 
 // Secretly picks one of all five scenarios, each with the same chance.
-export function startChallenge(seed: number): Game {
+export function startChallenge(seed: number, opening?: Opening): Game {
   const random = { randomState: seed }
   const secret = challengeScenarios[randomWhole(random, 0, challengeScenarios.length - 1)]
-  return createGame('challenge', createMarket(secret, random.randomState), [])
+  return createGame('challenge', createMarket(secret, random.randomState, opening), [])
 }
 
 function createGame(
@@ -102,7 +103,7 @@ export function tickGame(game: Game): Game {
 // never traded. Its return is the average change of all the stocks.
 function getHoldReturn(market: Market): number {
   let total = 0
-  for (const stock of stocks) total += market.prices[stock.symbol] / stock.startingPrice - 1
+  for (const { symbol } of stocks) total += market.prices[symbol] / market.opening.prices[symbol] - 1
   return (total / stocks.length) * 100
 }
 

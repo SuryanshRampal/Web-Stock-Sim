@@ -1,0 +1,7 @@
+.change {
+  white-space: nowrap;
+}
+
+.change > span {
+  font-size: 0.7em;
+}

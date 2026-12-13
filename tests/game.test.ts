@@ -82,7 +82,7 @@ test('spending exactly all the cash is allowed, and a rupee less is refused', ()
   mustFail(
     { ...exact, cash: 100099 },
     order('buy', 100, 1000),
-    'Not enough cash. You need Rs 1,00,100.00 but have Rs 1,00,099.00.',
+    'Not enough cash. You need ₹1,00,100.00 but have ₹1,00,099.00.',
   )
 })
 
@@ -116,7 +116,7 @@ test('the result adds up: doing nothing returns 0%, and fees count as a loss', (
   const idle = getResult(playRound(startPractice('Crash', 1)))
   assert.deepEqual(idle, { totalValue: 1000000, profit: 0, returnPercent: 0, feesPaid: 0 })
 
-  const bought = trade(startPractice('Bull Market', 1), 'buy', 'HDBCBANK', 100)
+  const bought = trade(startPractice('Bull Market', 1), 'buy', 'ONGS', 400) // at Rs 250 each
   assert.ok(bought.ok)
   assert.equal(getResult(bought.game).profit, -100)
   assert.equal(getResult(bought.game).feesPaid, 100)
@@ -160,7 +160,7 @@ test('practice lists every market it went through', () => {
 // Spends a share of the starting cash equally on every stock.
 function buyEverything(game: Game, share: number): Game {
   for (const stock of stocks) {
-    const quantity = Math.floor((1000000 * share) / stocks.length / stock.startingPrice)
+    const quantity = Math.floor((1000000 * share) / stocks.length / game.market.opening.prices[stock.symbol])
     const result = trade(game, 'buy', stock.symbol, quantity)
     assert.ok(result.ok)
     game = result.game
@@ -203,7 +203,8 @@ test('each market is graded by its own goal', () => {
 })
 
 test('numbers use Indian grouping and never show -0.00', () => {
-  assert.equal(formatRupees(1000000), 'Rs 10,00,000.00')
-  assert.equal(formatRupees(-0.001), 'Rs 0.00')
+  assert.equal(formatRupees(1000000), '₹10,00,000.00')
+  assert.equal(formatRupees(-0.001), '₹0.00')
+  assert.equal(formatRupees(-1500), '-₹1,500.00')
   assert.equal(formatPercent(-12.345), '-12.35%')
 })

@@ -23,7 +23,7 @@ const javaResults: Record<ScenarioName, number[]> = {
 // The value of Rs 1 split equally across all 8 stocks at the start.
 function holdValue(market: Market): number {
   let total = 0
-  for (const stock of stocks) total += market.prices[stock.symbol] / stock.startingPrice
+  for (const stock of stocks) total += market.prices[stock.symbol] / market.opening.prices[stock.symbol]
   return total / stocks.length
 }
 

@@ -22,9 +22,9 @@ export function advanceRound(round: Round): Round {
 
   const history: Round['history'] = {}
   let totalMove = 0
-  for (const { symbol, startingPrice } of stocks) {
+  for (const { symbol } of stocks) {
     const price = game.market.prices[symbol]
-    history[symbol] = [...round.history[symbol], (price / startingPrice - 1) * 100]
+    history[symbol] = [...round.history[symbol], (price / game.market.opening.prices[symbol] - 1) * 100]
     totalMove += (price / round.game.market.prices[symbol] - 1) * 100
   }
 

@@ -1,0 +1,532 @@
+.company {
+  padding: 0 var(--edge) 3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The name of each part of the page. */
+.company-heading {
+  padding: 1.5rem 0 1rem;
+  border-top: 3px solid var(--ink);
+  font: 400 clamp(2.25rem, 4.5vw, 3.75rem) / 1 var(--serif);
+  letter-spacing: -0.035em;
+}
+
+.company section[id] {
+  margin-top: 1rem;
+  scroll-margin-top: 3rem; /* room for the buttons that stay at the top */
+}
+
+.company h3,
+.company caption {
+  font: 500 1.625rem / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+  text-align: left;
+}
+
+.company-note {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+/* ---------- Top of the page ---------- */
+
+.company-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 2rem;
+  border-bottom: 1px solid var(--ink);
+  font-size: 0.875rem;
+}
+
+.company-bar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.company-paper {
+  padding: 0.75rem 0;
+  font: 400 1.5rem / 1 var(--name);
+  letter-spacing: -0.01em;
+}
+
+.company-back {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-weight: 600;
+}
+
+.company-back:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.company-bar p {
+  margin-left: auto;
+  padding: 0.5rem 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.company-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.5rem 2rem;
+  padding: 2.25rem 0 1.5rem;
+}
+
+.company-title h1 {
+  font: 400 clamp(3.25rem, 8vw, 7rem) / 0.9 var(--serif);
+  letter-spacing: -0.045em;
+}
+
+.company-price {
+  text-align: right;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.company-price p:first-child {
+  color: var(--ink);
+  font: 500 clamp(1.75rem, 3vw, 2.5rem) / 1.15 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.company-price .change {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+.company-price .company-status {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.company-status::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.45rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+
+.company-status.open::before {
+  background: var(--ink);
+}
+
+/* The buttons stay at the top while the page scrolls. */
+.company-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 2rem;
+  border-block: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.company-nav button {
+  padding: 0.7rem 0;
+  border: 0;
+  background: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.company-nav button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.company-nav kbd {
+  margin-left: 0.3rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  color: var(--ink-soft);
+  font: 500 0.75rem / 1.4 var(--sans);
+}
+
+/* A phone has no keys to press. */
+@media (hover: none) {
+  .company-nav kbd {
+    display: none;
+  }
+}
+
+/* ---------- Columns ---------- */
+
+.company-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(16rem, 1fr);
+}
+
+.company-halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem 4rem;
+  padding-bottom: 2rem;
+}
+
+.company-columns > * {
+  padding: 1.25rem 0 2rem;
+}
+
+.company-columns > :first-child {
+  padding-right: 2rem;
+}
+
+.company-columns > :last-child {
+  padding-left: 2rem;
+  border-left: 1px solid var(--rule);
+}
+
+/* ---------- Under the chart ---------- */
+
+.company-facts > div {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.company-facts > div:first-child {
+  padding-top: 0;
+}
+
+.company-facts dt {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.company-facts dd {
+  margin-top: 0.15rem;
+  font-weight: 600;
+}
+
+.company-facts .company-note {
+  font-weight: 400;
+}
+
+.company-range {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.company-range i {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.company-range b {
+  position: absolute;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* ---------- Files ---------- */
+
+/* The report stands on the page like a real one, in the bank's own colour. */
+.company-cover {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 17rem;
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border: 0;
+  color: #fff;
+  text-align: left;
+  font-size: 0.875rem;
+  transition: translate 0.3s var(--smooth);
+}
+
+.company-cover:hover {
+  translate: 0 -4px;
+}
+
+.company-cover svg {
+  width: 2.25rem;
+  margin-bottom: auto;
+}
+
+.company-cover-title {
+  margin-bottom: 0.5rem;
+  font: 500 2rem / 1.05 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.company-files h4 {
+  margin: 1.5rem 0 0;
+  font: 600 0.9375rem / 1.3 var(--sans);
+}
+
+.company-files ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 1.25rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-files li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.company-link {
+  padding: 0.6rem 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent);
+  text-underline-offset: 0.25em;
+}
+
+.company-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---------- Events and news ---------- */
+
+.company-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-list li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  align-items: baseline;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
+.company-list li > * {
+  padding: 0.6rem 0;
+}
+
+.company-list time {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.company-news li {
+  grid-template-columns: 11rem 1fr auto;
+  gap: 0 1rem;
+}
+
+.company-news p {
+  font: 400 1.375rem / 1.25 var(--serif);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Tables ---------- */
+
+.company table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.company th,
+.company td {
+  padding: 0.75rem 0 0.75rem 1rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.company th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.company thead th {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  vertical-align: bottom;
+}
+
+.company tbody th {
+  font-weight: 600;
+}
+
+.company-ratios {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 4rem;
+  padding: 0.5rem 0 2rem;
+  border-bottom: 1px solid var(--ink);
+}
+
+.company-ratios tbody .company-note {
+  display: block;
+  max-width: 24rem;
+  margin-top: 0.15rem;
+  font-weight: 400;
+}
+
+.company-ratios > .company-note {
+  grid-column: 1 / -1;
+  max-width: 46rem;
+  margin-top: 1rem;
+}
+
+.company-ratios .company-value {
+  font: 500 1.75rem / 1.1 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.company-results thead span {
+  white-space: nowrap;
+}
+
+.company-results > p {
+  margin: 0.25rem 0 0.75rem;
+}
+
+/* ---------- Owners ---------- */
+
+.company-owners {
+  padding: 1.25rem 0 2rem;
+  border-top: 1px solid var(--ink);
+}
+
+.company-owners dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem 2rem;
+  margin-top: 1rem;
+}
+
+.company-owners dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.company-owners dt {
+  font-size: 0.875rem;
+}
+
+.company-owners dd {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 0.3rem;
+  font-weight: 600;
+}
+
+.company-owners dd .company-note {
+  font-weight: 400;
+}
+
+/* The full width stands for the whole bank. */
+.company-bar-line {
+  grid-column: 1 / -1;
+  order: 1;
+  height: 6px;
+  background: var(--paper-deep);
+}
+
+.company-bar-line i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 900px) {
+  .company-columns,
+  .company-halves,
+  .company-ratios {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .company-columns > :first-child {
+    padding-right: 0;
+  }
+
+  .company-columns > :last-child {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--ink);
+  }
+
+  .company-ratios {
+    row-gap: 2rem;
+  }
+
+  .company-owners dl {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .company-news li {
+    grid-template-columns: 1fr;
+    padding: 0.7rem 0;
+  }
+
+  .company-news li > * {
+    padding: 0.1rem 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .company-bar {
+    justify-content: space-between;
+    column-gap: 0.75rem;
+  }
+
+  .company-paper {
+    font-size: 1.25rem;
+  }
+
+  .company-bar p {
+    width: 100%;
+    order: 1;
+    padding-top: 0;
+  }
+
+  .company-price {
+    text-align: left;
+  }
+
+  .company-nav {
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .company-nav button {
+    font-size: 0.875rem;
+  }
+
+  .company th,
+  .company td {
+    padding-left: 0.5rem;
+  }
+
+  .company-results table {
+    font-size: 0.8125rem;
+  }
+
+  .company-results thead th {
+    font-size: 0.75rem;
+  }
+}

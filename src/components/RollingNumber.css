@@ -20,6 +20,7 @@
 
 .rolling-digit {
   height: 1.2em;
+  text-align: center; /* a 1 is thinner than the other digits */
   overflow: hidden;
 }
 

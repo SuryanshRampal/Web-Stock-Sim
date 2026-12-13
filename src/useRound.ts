@@ -15,11 +15,14 @@ import {
 import { isRoundOver } from './engine/market.ts'
 import { advanceRound, beginRound, type Round } from './engine/round.ts'
 import { decodeRound, encodeRound } from './engine/save.ts'
+import { lastClosedDay, openingOn } from './engine/today.ts'
 
 const SAVE_NAME = 'dalal-street-post-round'
 const SAVE_EVERY = 10 // ticks
 
-const newPractice = () => beginRound(startPractice('Sideways', newSeed()))
+// Every new round opens at the last closing prices before today.
+const todaysOpening = () => openingOn(lastClosedDay())
+const newPractice = () => beginRound(startPractice('Sideways', newSeed(), todaysOpening()))
 
 // Something worth keeping: the round has started, and it isn't finished.
 const isUnderWay = ({ game }: Round) =>
@@ -101,9 +104,10 @@ export function useRound() {
     setSpeed,
     togglePlaying: () => setPlaying(!playing),
     resume: () => setPlaying(true),
+    pause: () => setPlaying(false),
     // Practice waits, so there is time to choose the market first.
     practise: () => begin(newPractice(), false),
-    challenge: () => begin(beginRound(startChallenge(newSeed())), true),
+    challenge: () => begin(beginRound(startChallenge(newSeed(), todaysOpening())), true),
     breakNews: () => setGame(triggerNews(round.game)),
     changeMarket: (scenario: PracticeScenario) => setGame(switchScenario(round.game, scenario)),
 

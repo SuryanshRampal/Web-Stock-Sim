@@ -65,9 +65,10 @@ test('company news moves one stock, sector news moves the sector, market news us
   assert.equal(company.prices.INFX, 1500)
 
   const sector = createMarket('Sideways', 1)
+  const { HDBCBANK, ICIDIBANK } = sector.prices
   applyEvent(sector, { type: 'sector', sector: 'Banking', impactPercent: -4, headline: 'x' })
-  assertClose(sector.prices.HDBCBANK, 960)
-  assertClose(sector.prices.ICIDIBANK, 1344) // also -4%, beta is not used
+  assertClose(sector.prices.HDBCBANK, HDBCBANK * 0.96)
+  assertClose(sector.prices.ICIDIBANK, ICIDIBANK * 0.96) // also -4%, beta is not used
   assert.equal(sector.prices.TRCS, 3000)
 
   const wide = createMarket('Sideways', 1)

@@ -6,15 +6,15 @@
 import { stocks } from '../data/stocks.ts'
 import { ROUND_LENGTH } from './market.ts'
 import type { Round } from './round.ts'
+import { FIRST_START, lastClosedDay, openingOn } from './today.ts'
 
 // Raise this whenever the shape of a saved round changes.
-const VERSION = 1
+const VERSION = 2
 
 // The text is scrambled so that a glance at the browser's storage doesn't give
 // away a secret market. It is not real protection: anyone determined can undo it.
 export function encodeRound(round: Round): string {
-  const startingPrices = stocks.map((stock) => stock.startingPrice)
-  return btoa(encodeURIComponent(JSON.stringify({ version: VERSION, startingPrices, round })))
+  return btoa(encodeURIComponent(JSON.stringify({ version: VERSION, round })))
 }
 
 // Returns null if there is anything wrong with the save.
@@ -22,11 +22,6 @@ export function decodeRound(text: string): Round | null {
   try {
     const save: unknown = JSON.parse(decodeURIComponent(atob(text)))
     if (!isObject(save) || save.version !== VERSION) return null
-
-    // If a starting price has changed since, the saved round no longer makes sense.
-    const { startingPrices } = save
-    if (!isList(startingPrices, isNumber) || startingPrices.length !== stocks.length) return null
-    if (!stocks.every((stock, i) => stock.startingPrice === startingPrices[i])) return null
 
     return isRound(save.round) ? save.round : null
   } catch {
@@ -84,7 +79,7 @@ function isRound(value: unknown): value is Round {
 }
 
 function isMarket(market: Fields, tick: number): boolean {
-  const { prices, news, randomState, scenario } = market
+  const { opening, prices, news, randomState, scenario } = market
   const isNews = (item: unknown): item is Fields =>
     isObject(item) &&
     isWhole(item.tick, 0, tick) &&
@@ -92,12 +87,21 @@ function isMarket(market: Fields, tick: number): boolean {
     isNumber(item.impactPercent)
 
   return (
+    isOpening(opening) &&
     isObject(prices) &&
     stocks.every(({ symbol }) => isNumber(prices[symbol]) && prices[symbol] >= 1) &&
     isList(news, isNews) &&
     isNumber(randomState) &&
     isScenario(scenario)
   )
+}
+
+// If the starting prices have changed since, the saved round no longer makes sense.
+function isOpening(opening: unknown): boolean {
+  if (!isObject(opening) || !isWhole(opening.day, FIRST_START, lastClosedDay())) return false
+  const { day, prices } = opening
+  const expected = openingOn(day as number).prices
+  return isObject(prices) && stocks.every(({ symbol }) => prices[symbol] === expected[symbol])
 }
 
 function isScenario(scenario: unknown): boolean {

@@ -12,11 +12,11 @@ export type NewsEvent =
 export const events: NewsEvent[] = [
   // One company
   { type: 'company', symbol: 'TRCS', impactPercent: 3, headline: 'TRCS wins a large multi-year deal' },
-  { type: 'company', symbol: 'HDBCBANK', impactPercent: 2.5, headline: "HDBC Bank's quarterly profit beats estimates" },
+  { type: 'company', symbol: 'HDBCBANK', impactPercent: 2.5, headline: 'HDBC Bank adds more savings customers than its rivals' },
   { type: 'company', symbol: 'SUNOPHARMA', impactPercent: 4, headline: 'Suno Pharma gets US approval for a new drug' },
   { type: 'company', symbol: 'RELIANZ', impactPercent: 2, headline: 'Relianz expands its retail business' },
   { type: 'company', symbol: 'INFX', impactPercent: -4, headline: 'Infosyx lowers its revenue growth forecast' },
-  { type: 'company', symbol: 'ICIDIBANK', impactPercent: -3, headline: "ICIDI Bank's quarterly profit misses estimates" },
+  { type: 'company', symbol: 'ICIDIBANK', impactPercent: -3, headline: "ICIDI Bank's mobile app stops working for a day" },
 
   // One sector
   { type: 'sector', sector: 'IT', impactPercent: 2, headline: 'Weaker rupee helps IT exporters' },

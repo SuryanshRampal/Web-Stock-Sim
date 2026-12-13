@@ -75,5 +75,10 @@ test('a save from another version or with other starting prices is refused', () 
   const encode = (value: unknown) => btoa(encodeURIComponent(JSON.stringify(value)))
   assert.ok(decodeRound(encode(save)))
   assert.equal(decodeRound(encode({ ...save, version: 99 })), null)
-  assert.equal(decodeRound(encode({ ...save, startingPrices: save.startingPrices.with(0, 1) })), null)
+  const changed = structuredClone(save)
+  changed.round.game.market.opening.prices.HDBCBANK += 1
+  assert.equal(decodeRound(encode(changed)), null)
+  const fromTheFuture = structuredClone(save)
+  fromTheFuture.round.game.market.opening.day = 1000000
+  assert.equal(decodeRound(encode(fromTheFuture)), null)
 })

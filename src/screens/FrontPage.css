@@ -10,6 +10,7 @@
 .night-layer {
   position: absolute;
   inset: 0;
+  z-index: 2; /* above the day edition's name, so the ink covers that too */
   pointer-events: none;
   clip-path: circle(0);
 }
@@ -140,5 +141,12 @@
 
   .intro-buttons {
     margin-top: 1rem;
+  }
+}
+
+/* Short phones: a smaller drawing, so it doesn't run behind the note. */
+@media (max-width: 800px) and (max-height: 720px) {
+  .portrait {
+    width: 44svh;
   }
 }

@@ -9,13 +9,14 @@ const twoDecimals = new Intl.NumberFormat('en-IN', {
   signDisplay: 'negative',
 })
 
-// Just the number, for tables where "Rs" on every row would be clutter.
+// Just the number, for tables where "₹" on every row would be clutter.
 export function formatNumber(amount: number): string {
   return twoDecimals.format(amount)
 }
 
 export function formatRupees(amount: number): string {
-  return `Rs ${twoDecimals.format(amount)}`
+  // A minus sign goes before the rupee sign, as in -₹50.00.
+  return twoDecimals.format(amount).replace(/^(-?)/, '$1₹')
 }
 
 export function formatPercent(percent: number): string {

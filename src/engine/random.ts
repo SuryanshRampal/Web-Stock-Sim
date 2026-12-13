@@ -25,3 +25,25 @@ export function randomBetween(source: RandomSource, min: number, max: number): n
 export function randomWhole(source: RandomSource, min: number, max: number): number {
   return min + Math.floor(nextRandom(source) * (max - min + 1))
 }
+
+// Everyday ups and downs, centred on zero. Mostly smaller than "size", and now and
+// then about twice as big.
+export function wobble(source: RandomSource, size: number): number {
+  const total =
+    randomBetween(source, -1, 1) + randomBetween(source, -1, 1) + randomBetween(source, -1, 1)
+  return total * size
+}
+
+// Picks one name, where a bigger weight means a better chance.
+export function pickWeighted<Name extends string>(
+  source: RandomSource,
+  weights: Partial<Record<Name, number>>,
+): Name {
+  const entries = Object.entries(weights) as [Name, number][]
+  let left = nextRandom(source) * entries.reduce((total, [, weight]) => total + weight, 0)
+  for (const [name, weight] of entries) {
+    left -= weight
+    if (left < 0) return name
+  }
+  return entries[entries.length - 1][0]
+}
