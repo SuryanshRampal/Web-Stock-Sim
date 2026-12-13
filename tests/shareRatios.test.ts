@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getYears } from '../src/engine/bankAccounts.ts'
+import { getItYears } from '../src/engine/itAccounts.ts'
 import { dateOfDay } from '../src/engine/calendar.ts'
 import { DAYS_PER_QUARTER } from '../src/engine/shareMarket.ts'
-import { otherBanks, shareRatios } from '../src/engine/shareRatios.ts'
+import { otherCompanies, shareRatios } from '../src/engine/shareRatios.ts'
 import { createWorld, nextDay } from '../src/engine/world.ts'
 
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${a} is not ${b}`)
@@ -13,32 +14,39 @@ const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6 * Math.
 test('the ratios agree with the price and the published accounts', () => {
   for (let seed = 0; seed < 50; seed++) {
     const world = createWorld(seed)
-    world.now.banks.forEach((bank, i) => {
-      const year = getYears(bank).at(-1)!
+    world.now.companies.forEach((company, i) => {
+      const year = company.kind === 'bank' ? getYears(company).at(-1)! : getItYears(company).at(-1)!
       const price = world.market.shares[i].prices.at(-1)!
-      const facts = shareRatios(world, bank.symbol)
+      const facts = shareRatios(world, company.symbol)
       assert.equal(facts.price, price)
-      close(facts.eps, year.profit / bank.shares)
+      close(facts.eps, year.profit / company.shares)
       if (year.profit > 0) close(facts.priceToEarnings! * facts.eps, price)
       close(facts.priceToBook * facts.bookValue, price)
-      close((facts.dividendYield / 100) * price, bank.dividends.at(-1)!)
-      close(facts.marketValue, price * bank.shares)
+      close((facts.dividendYield / 100) * price, company.dividends.at(-1)!)
+      close(facts.marketValue, price * company.shares)
       assert.ok(facts.low <= price && price <= facts.high)
     })
   }
 })
 
-test('the other banks give a believable average, at the start and a year later', () => {
+test('the other companies give a believable average, at the start and a year later', () => {
   for (let seed = 0; seed < 100; seed++) {
     let world = createWorld(seed)
     for (let day = 0; day <= 4 * DAYS_PER_QUARTER; day++) {
       if (day % DAYS_PER_QUARTER === 0) {
-        const others = otherBanks(world)
+        const others = otherCompanies(world, 'bank')
         const about = `seed ${seed}, day ${day}: ${JSON.stringify(others)}`
         assert.ok(others.priceToEarnings! > 8 && others.priceToEarnings! < 24, about)
         assert.ok(others.priceToBook > 1 && others.priceToBook < 4, about)
         assert.ok(others.returnOnEquity > 8 && others.returnOnEquity < 22, about)
         assert.ok(others.badLoans > 0.5 && others.badLoans < 5, about)
+
+        const it = otherCompanies(world, 'it')
+        const aboutIt = `seed ${seed}, day ${day}: ${JSON.stringify(it)}`
+        assert.ok(it.priceToEarnings! > 10 && it.priceToEarnings! < 42, aboutIt)
+        assert.ok(it.returnOnEquity > 18 && it.returnOnEquity < 45, aboutIt)
+        assert.ok(it.margin > 13 && it.margin < 28, aboutIt)
+        assert.ok(it.growth > -15 && it.growth < 22, aboutIt)
       }
       world = nextDay(world)
     }

@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { comingEvents, pastEvents, pastNews, resultsHeadline } from '../src/engine/companyNews.ts'
+import { allNews, comingEvents, pastEvents, pastNews, resultsHeadline } from '../src/engine/companyNews.ts'
+import { FIRST_START } from '../src/engine/today.ts'
 import { createWorld, nextDay } from '../src/engine/world.ts'
 
 test('a results headline says what happened, compared with last year and the forecast', () => {
@@ -23,12 +24,29 @@ test('events and news never come from the future', () => {
     let world = createWorld(seed)
     for (let i = 0; i < 100; i++) world = nextDay(world)
     const today = world.market.index.length - 1
-    for (const { symbol } of world.now.banks) {
+    for (const { symbol } of world.now.companies) {
       const news = pastNews(world, symbol, 12)
       assert.ok(news.length >= 8 && news.length <= 12) // calm games have fewer stories
       for (const item of [...news, ...pastEvents(world, symbol)]) assert.ok(item.day <= today)
       for (const event of comingEvents(world)) assert.ok(event.day > today)
       news.forEach((story, i) => assert.ok(i === 0 || story.day <= news[i - 1].day, 'newest first'))
     }
+  }
+})
+
+test('the trading desk’s news is in order, and a later day never changes older stories', () => {
+  for (let game = 0; game < 20; game++) {
+    // Stop one day after results, when every reaction up to then is known.
+    const early = allNews(game, FIRST_START + 63)
+    const late = allNews(game, FIRST_START + 124)
+    assert.deepEqual(late.filter((story) => story.day <= FIRST_START + 63), early)
+    late.forEach((story, i) => {
+      assert.ok(story.day <= FIRST_START + 124)
+      assert.ok(i === 0 || story.day <= late[i - 1].day, 'newest first')
+      // Only that evening's results and rate changes are still waiting for a reaction.
+      if (story.reaction === null) assert.equal(story.day, FIRST_START + 124)
+    })
+    const results = late.filter((story) => story.isResult && story.day > FIRST_START)
+    assert.equal(results.length, 8) // four companies, two quarters
   }
 })

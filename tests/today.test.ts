@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { stocks } from '../src/data/stocks.ts'
 import { dateOfDay } from '../src/engine/calendar.ts'
-import { newSeed, startChallenge, startPractice } from '../src/engine/game.ts'
+import { startGame } from '../src/engine/game.ts'
 import { shareRatios } from '../src/engine/shareRatios.ts'
-import { closesUpTo, FIRST_START, isWeekend, lastClosedDay, openingOn, worldOn } from '../src/engine/today.ts'
+import { closesUpTo, FIRST_GAME, FIRST_START, isWeekend, lastClosedDay, pricesOn, worldOn } from '../src/engine/today.ts'
 
 const isoDate = (day: number) => dateOfDay(day).toISOString().slice(0, 10)
 // A time in India, which is five and a half hours ahead of UTC. Noon unless told otherwise.
@@ -46,43 +46,34 @@ test('a computer with its clock set to the past still works', () => {
 
 test('the newest results are the last ones published before today', () => {
   // In December 2026, the quarter to September is the newest. That is 14 quarters of results.
-  assert.equal(worldOn(on(2026, 11, 13)).now.banks[0].quarters.length, 14)
+  assert.equal(worldOn(FIRST_GAME, on(2026, 11, 13)).now.companies[0].quarters.length, 14)
   // The quarter to December is published on its last day.
-  assert.equal(worldOn(on(2026, 11, 31)).now.banks[0].quarters.length, 14)
-  assert.equal(worldOn(on(2027, 0, 1)).now.banks[0].quarters.length, 15)
+  assert.equal(worldOn(FIRST_GAME, on(2026, 11, 31)).now.companies[0].quarters.length, 14)
+  assert.equal(worldOn(FIRST_GAME, on(2027, 0, 1)).now.companies[0].quarters.length, 15)
 })
 
 test('a round opens at the price where the company page ends', () => {
   const day = on(2026, 11, 13)
-  for (const game of [startPractice('Crash', newSeed(), openingOn(day)), startChallenge(newSeed(), openingOn(day))]) {
-    for (const share of worldOn(day).market.shares) {
+  for (const number of [FIRST_GAME, 1, 2]) {
+    const game = startGame(number, day)
+    for (const share of worldOn(number, day).market.shares) {
       assert.equal(game.market.prices[share.symbol], share.prices.at(-1))
+      assert.equal(shareRatios(worldOn(number, day), share.symbol).price, share.prices.at(-1))
     }
   }
 })
 
 test('a later date adds to the history without changing it', () => {
-  const early = worldOn(on(2026, 11, 13)).market.shares[0].prices
-  const late = worldOn(on(2027, 5, 1)).market.shares[0].prices
+  const early = worldOn(FIRST_GAME, on(2026, 11, 13)).market.shares[0].prices
+  const late = worldOn(FIRST_GAME, on(2027, 5, 1)).market.shares[0].prices
   assert.ok(late.length > early.length)
   assert.deepEqual(late.slice(0, early.length), early)
 })
 
-test('the ratios follow the price on the desk', () => {
-  const world = worldOn(on(2026, 11, 13))
-  const close = world.market.shares[0].prices.at(-1)!
-  const calm = shareRatios(world, 'HDBCBANK')
-  const crashed = shareRatios(world, 'HDBCBANK', close / 2)
-  assert.ok(Math.abs(crashed.change + 50) < 1e-9)
-  assert.ok(Math.abs(crashed.priceToEarnings! * 2 - calm.priceToEarnings!) < 1e-9)
-  assert.equal(crashed.low, Math.min(calm.low, close / 2))
-  assert.equal(crashed.beta, calm.beta) // one wild moment shouldn't rewrite a year of history
-})
-
 test('every company has a believable history that ends at the opening price', () => {
   const day = on(2026, 11, 13)
-  const closes = closesUpTo(day)
-  const { prices } = openingOn(day)
+  const closes = closesUpTo(FIRST_GAME, day)
+  const prices = pricesOn(FIRST_GAME, day)
   for (const { symbol, price } of stocks) {
     const history = closes[symbol]
     assert.equal(history.length, day + 1)
@@ -96,11 +87,25 @@ test('every company has a believable history that ends at the opening price', ()
 })
 
 test('a later date never rewrites any company’s past', () => {
-  const early = structuredClone(closesUpTo(on(2026, 11, 13)))
-  const late = closesUpTo(on(2027, 5, 1))
+  const early = structuredClone(closesUpTo(FIRST_GAME, on(2026, 11, 13)))
+  const late = closesUpTo(FIRST_GAME, on(2027, 5, 1))
   for (const { symbol } of stocks) {
     late[symbol].slice(0, early[symbol].length).forEach((price, i) => {
       assert.ok(Math.abs(price - early[symbol][i]) < 1e-6, `${symbol}, day ${i}`)
     })
   }
+})
+
+test('a new visitor gets an ordinary game, not a freak one', () => {
+  const closes = closesUpTo(FIRST_GAME, on(2026, 11, 13))
+  const years = ['HDBCBANK', 'ICIDIBANK', 'TRCS', 'INFX'].map((symbol) => {
+    const history = closes[symbol]
+    const biggestDay = Math.max(...history.slice(1).map((price, i) => Math.abs(price / history[i] - 1)))
+    assert.ok(biggestDay < 0.1, `${symbol} moved ${(biggestDay * 100).toFixed(1)}% in a day`)
+    return (history.at(-1)! / history.at(-249)! - 1) * 100
+  })
+  // Nine in ten real years were between these two.
+  for (const year of years) assert.ok(year > -20 && year < 58, `${year}`)
+  assert.ok(Math.abs(years[0] - years[1]) < 43) // the two banks
+  assert.ok(Math.abs(years[2] - years[3]) < 40) // the two IT companies
 })

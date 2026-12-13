@@ -4,18 +4,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { stocks } from '../src/data/stocks.ts'
 import { formatPercent, formatRupees } from '../src/engine/format.ts'
-import {
-  getMarkets,
-  getResult,
-  startChallenge,
-  startPractice,
-  switchScenario,
-  tickGame,
-  trade,
-  type Game,
-  type PracticeScenario,
-} from '../src/engine/game.ts'
-import { isRoundOver } from '../src/engine/market.ts'
+import { getResult, startGame, tickGame, trade, type Game } from '../src/engine/game.ts'
+import { isRoundOver, isShutForResults, ROUND_LENGTH } from '../src/engine/market.ts'
 import {
   createPortfolio,
   getHoldingProfit,
@@ -24,7 +14,10 @@ import {
   type Order,
   type Portfolio,
 } from '../src/engine/portfolio.ts'
-import { getGoal, getReport } from '../src/engine/report.ts'
+import { getReport } from '../src/engine/report.ts'
+import { FIRST_START, worldOn } from '../src/engine/today.ts'
+
+const MIDDLE = FIRST_START + 20 // a start that isn't a results evening
 
 function order(type: 'buy' | 'sell', quantity: number, price: number): Order {
   return { tick: 0, type, symbol: 'TRCS', quantity, price }
@@ -97,7 +90,7 @@ test('bad orders are refused and change nothing', () => {
 })
 
 test('a trade uses the current price, and is blocked when the round is over', () => {
-  let game = tickGame(startPractice('Bull Market', 9))
+  let game = tickGame(startGame(9, MIDDLE))
   const price = game.market.prices.CYPLA
   const result = trade(game, 'buy', 'CYPLA', 10)
   assert.ok(result.ok)
@@ -108,53 +101,29 @@ test('a trade uses the current price, and is blocked when the round is over', ()
   assert.deepEqual(trade(game, 'buy', '', 1), { ok: false, message: 'Please select a stock first.' })
   assert.deepEqual(trade(playRound(game), 'sell', 'CYPLA', 10), {
     ok: false,
-    message: 'The round is over. Click New Round to play again.',
+    message: 'The round is over. Start a new one to play again.',
   })
 })
 
+test('nobody can trade on new results before the price has reacted', () => {
+  let game = startGame(4, MIDDLE)
+  while (!isShutForResults(game.market)) game = tickGame(game)
+  const { quarters } = worldOn(4, game.market.opening.day + game.market.tick).now.companies[0]
+  assert.equal(quarters.length, worldOn(4, MIDDLE).now.companies[0].quarters.length + 1) // the results are out
+  assert.equal(trade(game, 'buy', 'HDBCBANK', 1).ok, false)
+  assert.equal(trade(tickGame(game), 'buy', 'HDBCBANK', 1).ok, true)
+})
+
 test('the result adds up: doing nothing returns 0%, and fees count as a loss', () => {
-  const idle = getResult(playRound(startPractice('Crash', 1)))
+  const idle = getResult(playRound(startGame(1)))
   assert.deepEqual(idle, { totalValue: 1000000, profit: 0, returnPercent: 0, feesPaid: 0 })
 
-  const bought = trade(startPractice('Bull Market', 1), 'buy', 'ONGS', 400) // at Rs 250 each
+  const start = startGame(1, MIDDLE)
+  const bought = trade(start, 'buy', 'ONGS', 400)
   assert.ok(bought.ok)
-  assert.equal(getResult(bought.game).profit, -100)
-  assert.equal(getResult(bought.game).feesPaid, 100)
-})
-
-test('a challenge stays secret until the end and cannot be switched', () => {
-  const game = startChallenge(11)
-  assert.equal(getMarkets(game), null)
-  assert.equal(getGoal(game), null)
-  assert.equal(getReport(game), null)
-  assert.equal(switchScenario(game, 'Crash'), game)
-  assert.ok(getMarkets(playRound(game))!.length > 0)
-  assert.ok(getReport(playRound(game)))
-})
-
-test('a challenge picks all five scenarios about equally', () => {
-  const counts: Record<string, number> = {}
-  for (let seed = 0; seed < 5000; seed++) {
-    const { name } = startChallenge(seed).market.scenario
-    counts[name] = (counts[name] ?? 0) + 1
-  }
-  assert.equal(Object.keys(counts).length, 5)
-  for (const count of Object.values(counts)) assert.ok(count > 850 && count < 1150)
-})
-
-test('practice lists every market it went through', () => {
-  // Choosing again before the first tick just replaces the choice.
-  let game = switchScenario(startPractice('Bull Market', 1), 'Sideways')
-  assert.deepEqual(getMarkets(game), ['Sideways'])
-  assert.equal(getGoal(game), 'End with a profit after fees')
-
-  game = switchScenario(tickGame(game), 'Crash')
-  game = switchScenario(tickGame(game), 'Crash')
-  assert.deepEqual(getMarkets(game), ['Sideways', 'Crash'])
-  assert.equal(getGoal(game), 'Beat buy and hold')
-
-  const finished = playRound(game)
-  assert.equal(switchScenario(finished, 'Bull Market'), finished)
+  const fee = (start.market.prices.ONGS * 400) / 1000
+  assert.ok(Math.abs(getResult(bought.game).profit + fee) < 1e-6)
+  assert.ok(Math.abs(getResult(bought.game).feesPaid - fee) < 1e-6)
 })
 
 // Spends a share of the starting cash equally on every stock.
@@ -169,37 +138,33 @@ function buyEverything(game: Game, share: number): Game {
 }
 
 test('the record matches the final result, and buying everything tracks buy and hold', () => {
-  const game = playRound(buyEverything(startPractice('Bull Market', 3), 0.99))
-  const report = getReport(game)!
-  assert.equal(game.record.you.length, 301)
+  const game = playRound(buyEverything(startGame(3, MIDDLE), 0.99))
+  const report = getReport(game)
+  assert.equal(game.record.you.length, ROUND_LENGTH + 1)
   assert.ok(Math.abs(report.yourReturn - getResult(game).returnPercent) < 1e-9)
   assert.ok(Math.abs(report.yourReturn - report.holdReturn) < 2)
-  assert.equal(report.investedTicks, 300)
+  assert.equal(report.investedTicks, ROUND_LENGTH)
 })
 
 test('a round with too little invested is not graded', () => {
-  const idle = getReport(playRound(startPractice('Bear Market', 2)))!
+  const idle = getReport(playRound(startGame(2)))
   assert.equal(idle.verdict, 'not graded')
   assert.equal(idle.investedTicks, 0)
-  assert.equal(getReport(playRound(buyEverything(startPractice('Bear Market', 2), 0.3)))!.verdict, 'not graded')
+  assert.equal(getReport(playRound(buyEverything(startGame(2, MIDDLE), 0.3))).verdict, 'not graded')
 })
 
 // Makes a finished-looking round with chosen results, to test the grading alone.
-function grade(scenario: PracticeScenario, you: number[], hold: number, investedTicks = 150) {
-  const game = startPractice(scenario, 1)
-  return getReport({ ...game, record: { you, hold: [0, hold], investedTicks } })!.verdict
+function grade(you: number[], hold: number[], investedTicks = 62) {
+  return getReport({ ...startGame(1), record: { you, hold, investedTicks } }).verdict
 }
 
-test('each market is graded by its own goal', () => {
-  assert.equal(grade('Bull Market', [0, 51], 50), 'met')
-  assert.equal(grade('Bull Market', [0, 49], 50), 'missed')
-  assert.equal(grade('Bear Market', [0, -20], -37), 'met')
-  assert.equal(grade('Bear Market', [0, -38], -37), 'missed')
-  assert.equal(grade('Crash', [0, 20, 8.1, 30], 0), 'met') // falls 9.9% from its high
-  assert.equal(grade('Crash', [0, 20, 7, 30], 0), 'missed') // falls 10.8%
-  assert.equal(grade('Sideways', [0, 0.5], 10), 'met')
-  assert.equal(grade('Sideways', [0, -0.5], -10), 'missed')
-  assert.equal(grade('Bull Market', [0, 51], 50, 149), 'not graded')
+test('a round has two goals: a better return, and a smaller fall on the way', () => {
+  assert.equal(grade([0, -4, 12], [0, -9, 10]), 'met')
+  assert.equal(grade([0, -12, 12], [0, -9, 10]), 'half met') // a better return, but a bumpier ride
+  assert.equal(grade([0, -4, 8], [0, -9, 10]), 'half met') // calmer, but it earned less
+  assert.equal(grade([0, -12, 8], [0, -9, 10]), 'missed')
+  assert.equal(grade([0, -5], [0, -20]), 'met') // losing less counts as doing better
+  assert.equal(grade([0, -4, 12], [0, -9, 10], 61), 'not graded')
 })
 
 test('numbers use Indian grouping and never show -0.00', () => {

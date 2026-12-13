@@ -2,77 +2,71 @@
 // A "hook" is a function that gives a component some state to use.
 
 import { useEffect, useRef, useState } from 'react'
-import {
-  newSeed,
-  startChallenge,
-  startPractice,
-  switchScenario,
-  trade,
-  triggerNews,
-  type Game,
-  type PracticeScenario,
-} from './engine/game.ts'
-import { isRoundOver } from './engine/market.ts'
-import { advanceRound, beginRound, type Round } from './engine/round.ts'
-import { decodeRound, encodeRound } from './engine/save.ts'
-import { lastClosedDay, openingOn } from './engine/today.ts'
+import { newGameNumber, startGame, tickGame, trade, type Game } from './engine/game.ts'
+import { isRoundOver, isShutForResults } from './engine/market.ts'
+import { decodeGame, encodeGame } from './engine/save.ts'
+import { FIRST_GAME, lastClosedDay } from './engine/today.ts'
 
 const SAVE_NAME = 'dalal-street-post-round'
 const SAVE_EVERY = 10 // ticks
 
-// Every new round opens at the last closing prices before today.
-const todaysOpening = () => openingOn(lastClosedDay())
-const newPractice = () => beginRound(startPractice('Sideways', newSeed(), todaysOpening()))
-
-// Something worth keeping: the round has started, and it isn't finished.
-const isUnderWay = ({ game }: Round) =>
-  !isRoundOver(game.market) && (game.market.tick > 0 || game.portfolio.trades.length > 0)
+// Has the player done anything yet that would be lost?
+const hasBegun = ({ market, portfolio }: Game) => market.tick > 0 || portfolio.trades.length > 0
 
 // Some browsers block storage, for example in private windows. The game still
 // works then. It just can't remember the round.
-function store(round: Round) {
+function store(game: Game) {
   try {
-    if (isUnderWay(round)) localStorage.setItem(SAVE_NAME, encodeRound(round))
-    else localStorage.removeItem(SAVE_NAME)
+    localStorage.setItem(SAVE_NAME, encodeGame(game))
   } catch {
     // Nothing to do: there is nowhere to save.
   }
 }
 
-function openSaved(): { round: Round; broken: boolean } {
+// Carries on with the saved round. A round that hasn't begun keeps its companies, but
+// starts from the newest day. A finished one makes way for a new game.
+function openSaved(): { game: Game; broken: boolean } {
   let text: string | null = null
   try {
     text = localStorage.getItem(SAVE_NAME)
   } catch {
     // Treated the same as having no save.
   }
-  const saved = text === null ? null : decodeRound(text)
-  if (saved && isUnderWay(saved)) return { round: saved, broken: false }
-  return { round: newPractice(), broken: text !== null && !saved }
+  const saved = text === null ? null : decodeGame(text)
+  if (!saved) return { game: startGame(FIRST_GAME, lastClosedDay()), broken: text !== null }
+  if (isRoundOver(saved.market)) return { game: startGame(newGameNumber(), lastClosedDay()), broken: false }
+  if (!hasBegun(saved)) return { game: startGame(saved.market.game, lastClosedDay()), broken: false }
+  return { game: saved, broken: false }
 }
 
 export function useRound() {
   const [opened] = useState(openSaved)
-  const [round, setRound] = useState(opened.round)
+  const [game, setGame] = useState(opened.game)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [message, setMessage] = useState('')
 
-  const over = isRoundOver(round.game.market)
+  const over = isRoundOver(game.market)
   const running = playing && !over
+
+  // The timer and the saving always need the newest game, not the one they started with.
+  const latest = useRef(game)
+  useEffect(() => {
+    latest.current = game
+    if (!running || game.market.tick % SAVE_EVERY === 0) store(game)
+  }, [game, running])
 
   useEffect(() => {
     if (!running) return
-    const timer = setInterval(() => setRound(advanceRound), 1000 / speed)
+    const timer = setInterval(() => {
+      const next = tickGame(latest.current)
+      latest.current = next
+      setGame(next)
+      // The clock stops by itself when results come out, so there is time to read them.
+      if (isShutForResults(next.market)) setPlaying(false)
+    }, 1000 / speed)
     return () => clearInterval(timer)
   }, [running, speed])
-
-  // Save now and then while playing, and on every change while paused.
-  const latest = useRef(round)
-  useEffect(() => {
-    latest.current = round
-    if (!running || round.game.market.tick % SAVE_EVERY === 0) store(round)
-  }, [round, running])
 
   // Save the very latest state when the page is closed, refreshed or hidden.
   useEffect(() => {
@@ -85,34 +79,32 @@ export function useRound() {
     }
   }, [])
 
-  function begin(newRound: Round, startNow: boolean) {
-    setRound(newRound)
-    setMessage('')
-    setPlaying(startNow)
-  }
-
-  const setGame = (game: Game) => setRound({ ...round, game })
-
   return {
-    ...round,
+    game,
     over,
     running,
     speed,
     message,
-    underWay: isUnderWay(round),
+    underWay: hasBegun(game) && !over,
+    shutForResults: isShutForResults(game.market),
     saveWasBroken: opened.broken,
     setSpeed,
-    togglePlaying: () => setPlaying(!playing),
-    resume: () => setPlaying(true),
+    togglePlaying() {
+      setPlaying(!playing)
+      setMessage('')
+    },
     pause: () => setPlaying(false),
-    // Practice waits, so there is time to choose the market first.
-    practise: () => begin(newPractice(), false),
-    challenge: () => begin(beginRound(startChallenge(newSeed(), todaysOpening())), true),
-    breakNews: () => setGame(triggerNews(round.game)),
-    changeMarket: (scenario: PracticeScenario) => setGame(switchScenario(round.game, scenario)),
+
+    // A new game means new pasts and new futures for every company. The clock waits, so
+    // there is time to read before trading.
+    startNew() {
+      setPlaying(false)
+      setMessage('')
+      if (hasBegun(game)) setGame(startGame(newGameNumber(), lastClosedDay()))
+    },
 
     placeTrade(type: 'buy' | 'sell', symbol: string, quantity: number) {
-      const result = trade(round.game, type, symbol, quantity)
+      const result = trade(game, type, symbol, quantity)
       if (!result.ok) return setMessage(result.message)
       setGame(result.game)
       setMessage(`${type === 'buy' ? 'Bought' : 'Sold'} ${quantity} ${symbol}.`)

@@ -4,7 +4,8 @@
 // Like real letters to shareholders, each one tells the story the bank wants to tell.
 // Anything it leaves out can still be found in the tables and notes.
 
-import { crore, percent, rupees, type Words, type YearView } from '../../src/files/bankPages.ts'
+import type { YearView } from '../../src/files/bankPages.ts'
+import { crore, percent, rupees, type Words } from '../../src/files/pages.ts'
 
 interface Facts {
   profit: string; profitGrowth: string; loanGrowth: string; depositGrowth: string; dividend: string

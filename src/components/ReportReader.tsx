@@ -1,4 +1,4 @@
-// Shows one of a bank's files over the page, at its real A4 size. The file sits in a
+// Shows one of a company's files over the page, at its real A4 size. The file sits in a
 // frame, so its own styles and the website's styles can't affect each other.
 
 import { useEffect, useRef, useState } from 'react'
@@ -6,15 +6,10 @@ import franklin from '@fontsource-variable/libre-franklin/files/libre-franklin-l
 import franklinMore from '@fontsource-variable/libre-franklin/files/libre-franklin-latin-ext-wght-normal.woff2?url'
 import newsreader from '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url'
 import newsreaderMore from '@fontsource-variable/newsreader/files/newsreader-latin-ext-wght-normal.woff2?url'
-import fileStyles from '../files/bankFiles.css?raw'
-import { webPage, type Look } from '../files/bankPages.ts'
+import type { CompanyFile } from '../files/companyFiles.ts'
+import fileStyles from '../files/files.css?raw'
+import { webPage } from '../files/pages.ts'
 import './ReportReader.css'
-
-export interface BankFile {
-  title: string
-  look: Look
-  pages: string[]
-}
 
 const PAGE_WIDTH = 794 // an A4 page on screen, in pixels
 
@@ -39,7 +34,7 @@ const styles = [
   @media print { body { zoom: 1 !important; } }`,
 ].join('\n')
 
-export function ReportReader({ file, onClose }: { file: BankFile; onClose: () => void }) {
+export function ReportReader({ file, onClose }: { file: CompanyFile; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [headings, setHeadings] = useState<string[]>([])

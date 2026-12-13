@@ -107,7 +107,7 @@
   font-size: 0.8125rem;
 }
 
-a.share-more {
+.share-more a {
   color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -115,7 +115,7 @@ a.share-more {
   text-decoration-thickness: 1px;
 }
 
-a.share-more:hover {
+.share-more a:hover {
   text-decoration-thickness: 2px;
 }
 
@@ -152,8 +152,8 @@ a.share-more:hover {
 
 /* A fixed height, so a long headline never pushes anything around. */
 .story {
-  height: 13.5rem;
-  overflow: hidden;
+  min-height: 13.5rem;
+  padding-bottom: 0.75rem;
 }
 
 .story-label {
@@ -187,6 +187,40 @@ a.share-more:hover {
 .story-headline.huge {
   font-size: clamp(3rem, 6.4vw, 6.25rem);
   font-weight: 600;
+}
+
+/* Other news from the same day. Results can be opened from here. */
+.story-more {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font: 400 1.0625rem / 1.35 var(--serif);
+}
+
+.story-more .change,
+.story-label .change {
+  margin-left: 0.35rem;
+  font: 400 0.8125rem / 1 var(--sans);
+}
+
+.story-more li + li {
+  margin-top: 0.15rem;
+}
+
+.story-more a {
+  color: var(--ink);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.story-more a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.story-note {
+  margin-top: 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
 }
 
 @keyframes print {
@@ -391,6 +425,6 @@ a.share-more:hover {
   }
 
   .story {
-    height: 11rem;
+    min-height: 11rem;
   }
 }

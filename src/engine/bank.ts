@@ -7,6 +7,7 @@ import {
   dividendDue, getYears, openAccounts, ratios, runQuarter, type Accounts, type Assumptions,
 } from './bankAccounts.ts'
 import type { Economy, EconomyQuarter } from './economy.ts'
+import { makeOwners, moveOwners, type Owners } from './owners.ts'
 import { nextRandom, pickWeighted, randomBetween, randomWhole, wobble, type RandomSource } from './random.ts'
 
 export type BankStory = 'steady' | 'growing too fast' | 'quietly weakening' | 'recovering'
@@ -33,15 +34,8 @@ interface Character {
   latePayers: number // percent of loans whose owners usually pay a little late
 }
 
-// Who owns the shares, in percent. The four always add up to 100.
-export interface Owners {
-  promoters: number
-  foreign: number
-  indianFunds: number
-  public: number
-}
-
 export interface Bank extends Accounts, RandomSource {
+  kind: 'bank'
   symbol: string
   bossStyle: 'plain' | 'proud' // how the boss writes. It says nothing about how healthy the bank is.
   loanMix: Record<string, number> // how loans other than personal loans and cards are split, in percent
@@ -142,6 +136,7 @@ export function createBank(profile: BankProfile, economy: Economy, seed: number,
   const indianFunds = randomBetween(random, 20, 28)
 
   let bank: Bank = {
+    kind: 'bank',
     symbol: profile.symbol,
     name: profile.name,
     shares: profile.shares,
@@ -247,7 +242,7 @@ export function addBankQuarter(bank: Bank, economy: Economy): Bank {
     const dividend = roundToHalf(((profit / bank.shares) * character.payout) / 100)
     next.dividends = [...bank.dividends, Math.max(0, dividend)]
   }
-  const owners = moveOwners(next, now, random)
+  const owners = index === 0 ? bank.owners[0] : moveOwners(bank.owners.at(-1)!, opinionOf(next, now), random)
   next.owners = index === 0 ? [owners] : [...bank.owners, owners]
   next.randomState = random.randomState
   return next
@@ -317,31 +312,16 @@ function costOfDeposits(depositRate: number, lowCostShare: number): number {
   return ((100 - lowCostShare) * (depositRate + 0.5) + savings * 2.9) / 100
 }
 
-// Big investors can only judge what is in the accounts, just like the player.
-// Foreign investors react more, and Indian funds often take the other side.
-function moveOwners(bank: Bank, now: EconomyQuarter, random: RandomSource): Owners {
-  const last = bank.owners.at(-1)!
+// What big investors think of the newest accounts.
+function opinionOf(bank: Bank, now: EconomyQuarter): number {
   const index = bank.quarters.length - 1
-  if (index === 0) return last
   const ratiosAt = (i: number) =>
     ratios(bank.quarters[i], bank.quarters[i - 1] ?? bank.opening, bank.shares, 4)
   const latest = ratiosAt(index)
   const yearAgo = ratiosAt(Math.max(0, index - 4))
-
-  const opinion =
-    limit((latest.returnOnEquity - 15) / 10, -0.5, 0.5) -
+  return limit((latest.returnOnEquity - 15) / 10, -0.5, 0.5) -
     limit((latest.netBadLoans - yearAgo.netBadLoans) * 2, -0.6, 0.6) +
     (now.growth - 7) * 0.1
-  const move = opinion * 0.6 + wobble(random, 0.25)
-  const foreign = limit(last.foreign + move, 8, 60)
-  const indianFunds = limit(last.indianFunds - (foreign - last.foreign) * 0.65 + wobble(random, 0.12), 8, 40)
-  return makeOwners(last.promoters, foreign, indianFunds)
-}
-
-// Rounded to one decimal, with the public holding whatever is left.
-function makeOwners(promoters: number, foreign: number, indianFunds: number): Owners {
-  const [a, b, c] = [promoters, foreign, indianFunds].map((share) => Math.round(share * 10))
-  return { promoters: a / 10, foreign: b / 10, indianFunds: c / 10, public: (1000 - a - b - c) / 10 }
 }
 
 function roundToHalf(value: number): number {

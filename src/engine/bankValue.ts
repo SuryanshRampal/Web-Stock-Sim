@@ -24,12 +24,15 @@ export function wantedReturn(interestRate: number): number {
 }
 
 function worthOf(bookValue: number, returnOnEquity: number, interestRate: number): number {
-  const timesBook = 1 + ((returnOnEquity - wantedReturn(interestRate)) / 100) * REWARD
-  return bookValue * Math.max(0.35, timesBook)
+  const extra = ((returnOnEquity - wantedReturn(interestRate)) / 100) * REWARD
+  // Below book value the price falls more and more slowly, because some investors always
+  // hope for a recovery. Without this, a weak bank's price would leap at every result.
+  const timesBook = extra >= 0 ? 1 + extra : Math.exp(extra)
+  return bookValue * Math.max(0.3, timesBook)
 }
 
 // The profit of a quarter without one-time luck, good or bad.
-export function ordinaryProfit(bank: Bank, index: number): number {
+export function ordinaryBankProfit(bank: Bank, index: number): number {
   const { oneOff, profit } = bank.quarters[index]
   return profit - oneOff * AFTER_TAX + bank.bigFailures[index] * LOSS_ON_BAD_LOAN * AFTER_TAX
 }
@@ -55,7 +58,7 @@ function ownMoney(bank: Bank): number {
 }
 
 // Rupees per share, knowing everything. The player only sees this at the end.
-export function realWorth(bank: Bank, interestRate: number): number {
+export function realBankWorth(bank: Bank, interestRate: number): number {
   const now = bank.quarters.at(-1)!
   // Count the losses the bank hasn't owned up to, and top up its safety money.
   const hiddenLosses = bank.unadmitted.at(-1)! * LOSS_ON_BAD_LOAN
@@ -64,28 +67,31 @@ export function realWorth(bank: Bank, interestRate: number): number {
 
   const honestReturn = yearlyReturn(bank, (i) => {
     const newlyHidden = bank.unadmitted[i + 1] - bank.unadmitted[i]
-    return ordinaryProfit(bank, i) - newlyHidden * LOSS_ON_BAD_LOAN * AFTER_TAX
+    return ordinaryBankProfit(bank, i) - newlyHidden * LOSS_ON_BAD_LOAN * AFTER_TAX
   })
   return worthOf(equity / bank.shares, honestReturn, interestRate)
 }
 
 // Rupees per share, judging only by the published accounts. Like many real investors,
 // it is impressed by fast growth, and only partly sees through one-time gains.
-export function publishedWorth(bank: Bank, interestRate: number): number {
+export function publishedBankWorth(bank: Bank, interestRate: number): number {
   const now = bank.quarters.at(-1)!
   const yearAgo = bank.quarters.at(-5) ?? bank.opening
   const years = bank.quarters.length >= 5 ? 1 : bank.quarters.length / 4
   const loanGrowth = ((now.grossLoans / yearAgo.grossLoans) ** (1 / years) - 1) * 100
-  const excitement = Math.min(1, Math.max(-0.6, (loanGrowth - NORMAL_LOAN_GROWTH) * 0.09))
+  // One or two quarters say little about growth, so it takes a full year to count completely.
+  const yearSeen = Math.min(1, (bank.quarters.length - 1) / 4)
+  const excitement = Math.min(1, Math.max(-0.6, (loanGrowth - NORMAL_LOAN_GROWTH) * 0.09)) * yearSeen
 
-  const shownProfit = (i: number) => ordinaryProfit(bank, i) * 0.7 + bank.quarters[i].profit * 0.3
+  const shownProfit = (i: number) => ordinaryBankProfit(bank, i) * 0.7 + bank.quarters[i].profit * 0.3
 
   // Investors look ahead. If the last half-year beat the same months a year earlier,
   // they expect more of the same, so the price moves before the results do.
   let direction = 0
   if (bank.quarters.length >= 6) {
     const change = yearlyReturn(bank, shownProfit, 0, 2) - yearlyReturn(bank, shownProfit, 4, 2)
-    direction = Math.min(2, Math.max(-2, change * LOOK_AHEAD))
+    const trust = Math.min(1, (bank.quarters.length - 5) / 4) // it takes time to believe in a direction
+    direction = Math.min(2, Math.max(-2, change * LOOK_AHEAD)) * trust
   }
   return worthOf(
     ownMoney(bank) / bank.shares, yearlyReturn(bank, shownProfit) + excitement + direction, interestRate,

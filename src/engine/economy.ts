@@ -23,6 +23,7 @@ export interface EconomyQuarter {
   interestRate: number // the Reserve Bank's main rate (the repo rate), in percent
   oil: number // dollars per barrel
   rupee: number // rupees needed to buy one dollar, so a higher number is a weaker rupee
+  worldGrowth: number // how fast rich countries are growing, in percent. Indian IT companies' clients are there.
   surprise: Surprise | null // what hit the economy this quarter, if anything
 }
 
@@ -36,6 +37,7 @@ const NORMAL_GROWTH = 7
 const NORMAL_OIL = 78
 const INFLATION_TARGET = 4
 const NORMAL_RATE = 5.75
+export const NORMAL_WORLD_GROWTH = 2
 const RUPEE_DRIFT = 0.65 // the rupee weakens by this percent in a normal quarter
 
 const SURPRISE_CHANCE = 0.16 // per quarter, if nothing else is going on
@@ -45,10 +47,10 @@ const FADE = 0.5 // how much of a surprise is left one quarter later
 // rupee are in percent. Growth and inflation are in percentage points. Anything not
 // listed still changes, but only as a knock-on effect. Oil spikes have no push on
 // inflation here, for example, because dearer oil raises it anyway.
-const surprises: Record<Surprise, { oil?: number; growth?: number; inflation?: number; rupee?: number }> = {
-  'oil spike': { oil: 36, rupee: 1 },
-  'oil slump': { oil: -26 },
-  'world slowdown': { oil: -15, growth: -1.7, rupee: 2.2 },
+const surprises: Record<Surprise, { oil?: number; growth?: number; inflation?: number; rupee?: number; world?: number }> = {
+  'oil spike': { oil: 36, rupee: 1, world: -0.4 },
+  'oil slump': { oil: -26, world: 0.3 },
+  'world slowdown': { oil: -15, growth: -1.7, rupee: 2.2, world: -1.9 },
   'spending boom': { growth: 1.1, inflation: 0.5 },
   'poor monsoon': { growth: -0.5, inflation: 1.6 },
   'good monsoon': { growth: 0.3, inflation: -1.3 },
@@ -64,6 +66,7 @@ export function createEconomy(seed: number, quartersOfHistory: number): Economy 
     interestRate: Math.round(randomBetween(random, 5, 6.5) * 4) / 4,
     oil: randomBetween(random, 65, 90),
     rupee: randomBetween(random, 77, 83),
+    worldGrowth: randomBetween(random, 1.5, 2.5),
     surprise: null,
   }
   let economy: Economy = { quarters: [first], current: null, randomState: random.randomState }
@@ -91,7 +94,7 @@ export function addQuarter(economy: Economy, forced?: Surprise): Economy {
   const isNew =
     forced !== undefined || (current === null && chance < SURPRISE_CHANCE && !tooMuch)
   if (isNew) current = { name: forced ?? pick, strength: size }
-  const push = (part: 'oil' | 'growth' | 'inflation' | 'rupee') =>
+  const push = (part: 'oil' | 'growth' | 'inflation' | 'rupee' | 'world') =>
     current ? (surprises[current.name][part] ?? 0) * current.strength : 0
 
   // 2. Oil: drifts back to normal, plus everyday ups and downs.
@@ -128,12 +131,16 @@ export function addQuarter(economy: Economy, forced?: Surprise): Economy {
   // 6. The Reserve Bank reacts to what it can already see.
   const interestRate = setInterestRate(last.interestRate, inflation, growth)
 
-  // 7. The surprise fades, and is forgotten once it is too weak to matter.
+  // 7. Rich countries: their economies drift back to normal too.
+  const worldGrowth =
+    last.worldGrowth + (NORMAL_WORLD_GROWTH - last.worldGrowth) * 0.3 + push('world') + wobble(random, 0.3)
+
+  // 8. The surprise fades, and is forgotten once it is too weak to matter.
   const strength = current ? current.strength * FADE : 0
   return {
     quarters: [
       ...economy.quarters,
-      { growth, inflation, interestRate, oil, rupee, surprise: isNew ? current!.name : null },
+      { growth, inflation, interestRate, oil, rupee, worldGrowth, surprise: isNew ? current!.name : null },
     ],
     current: current && strength > 0.1 ? { name: current.name, strength } : null,
     randomState: random.randomState,

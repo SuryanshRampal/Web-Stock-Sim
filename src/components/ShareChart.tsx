@@ -22,20 +22,18 @@ const rupees = (price: number) => `₹${price.toLocaleString('en-IN', { minimumF
 interface Props {
   name: string
   closes: number[] // the closing price on every trading day
-  livePrice?: number // the price in the round being played. It is added to the right end.
   hasResults?: boolean // marks the days when results came out
   // The chart of the round so far, and its change in percent. It is shown first.
   round?: { chart: ReactNode; change: number }
 }
 
-export function ShareChart({ name, closes, livePrice, hasResults = true, round }: Props) {
-  const prices = livePrice === undefined ? closes : [...closes, livePrice]
+export function ShareChart({ name, closes, hasResults = true, round }: Props) {
   const [range, setRange] = useState(ranges[2])
   const [showRound, setShowRound] = useState(round !== undefined)
   const [pointed, setPointed] = useState<number | null>(null) // the day being read, counted from the left
 
-  const first = Math.max(0, prices.length - 1 - range.days)
-  const shown = prices.slice(first)
+  const first = Math.max(0, closes.length - 1 - range.days)
+  const shown = closes.slice(first)
   const last = shown.length - 1
   const lines = gridLines(Math.min(...shown), Math.max(...shown))
   const low = Math.min(...shown, lines[0])
@@ -70,8 +68,7 @@ export function ShareChart({ name, closes, livePrice, hasResults = true, round }
     setPointed(Math.min(last, Math.max(0, reading + step)))
   }
 
-  const isLive = first + reading === closes.length
-  const readingText = `${rupees(shown[reading])} ${isLive ? 'now' : `on ${longDate.format(dateOfDay(first + reading))}`}`
+  const readingText = `${rupees(shown[reading])} on ${longDate.format(dateOfDay(first + reading))}`
   const history = (
     <>
       <div
@@ -106,7 +103,7 @@ export function ShareChart({ name, closes, livePrice, hasResults = true, round }
 
       <div className="share-chart-dates" aria-hidden="true">
         {dates.map((i) => (
-          <span key={i}>{first + i === closes.length ? 'Now' : writeDate.format(dateOfDay(first + i))}</span>
+          <span key={i}>{writeDate.format(dateOfDay(first + i))}</span>
         ))}
       </div>
       {hasResults && <p className="share-chart-key">Dotted lines mark the days when results came out.</p>}

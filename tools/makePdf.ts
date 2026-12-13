@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { webPage, type Look } from '../src/files/bankPages.ts'
+import { webPage, type Look } from '../src/files/pages.ts'
 
 const project = join(import.meta.dirname, '..')
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -31,11 +31,11 @@ export function makePdfs(folder: string, files: FileToMake[]) {
     font('Libre Franklin', 'libre-franklin/files/libre-franklin-latin-ext', RUPEE_SIGN),
     font('Newsreader', 'newsreader/files/newsreader-latin', LATIN),
     font('Newsreader', 'newsreader/files/newsreader-latin-ext', RUPEE_SIGN),
-    readFileSync(join(project, 'src/files/bankFiles.css'), 'utf8'),
+    readFileSync(join(project, 'src/files/files.css'), 'utf8'),
   ].join('\n')
 
   mkdirSync(folder, { recursive: true })
-  const temp = mkdtempSync(join(tmpdir(), 'bank-files-'))
+  const temp = mkdtempSync(join(tmpdir(), 'company-files-'))
   try {
     for (const { name, title, look, pages } of files) {
       const html = join(temp, `${name}.html`)

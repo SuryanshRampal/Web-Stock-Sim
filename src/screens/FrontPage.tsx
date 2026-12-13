@@ -2,16 +2,14 @@
 // one exactly on top of the other. The cursor uncovers the night one.
 
 import { useRef } from 'react'
-import { ROUND_LENGTH } from '../engine/market.ts'
 import { useInkBlob } from '../useInkBlob.ts'
 import './FrontPage.css'
 
 interface Props {
-  waitingAt: number | null // the tick of an unfinished round, if there is one
+  waiting: boolean // is there an unfinished round?
   saveWasBroken: boolean
   onContinue: () => void
-  onPractice: () => void
-  onChallenge: () => void
+  onStart: () => void
 }
 
 const today = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full' }).format(new Date())
@@ -33,9 +31,8 @@ export function FrontPage(props: Props) {
 }
 
 function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
-  const { waitingAt, saveWasBroken, onContinue, onPractice, onChallenge } = props
+  const { waiting, saveWasBroken, onContinue, onStart } = props
   const day = time === 'day'
-  const waiting = waitingAt !== null
   const Name = day ? 'h1' : 'p' // the page should have only one main heading
   return (
     <div className={`edition ${time}`}>
@@ -55,14 +52,14 @@ function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
       <div className="intro">
         {waiting ? (
           <p>
-            Your round is waiting at tick {waitingAt} of {ROUND_LENGTH}. Starting another one
-            replaces it.
+            Your round is waiting where you left it. A new round replaces it, with a new past
+            and a new future for every company.
           </p>
         ) : (
           <p>
             {saveWasBroken && 'Your saved round couldn’t be opened, so here’s a fresh start. '}
-            You never know which market you’re in until it’s over. Trade eight stocks with
-            ₹10,00,000 of pretend money, and learn to handle a crash before a real one.
+            Read the companies first. Then trade six months of market in a few minutes, with
+            ₹10,00,000 of pretend money. Nobody knows what comes next, just like in real life.
           </p>
         )}
         <div className="intro-buttons">
@@ -71,11 +68,8 @@ function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
               Continue your round
             </button>
           )}
-          <button className={waiting ? 'outline' : 'solid'} onClick={onChallenge}>
-            Trade a secret market
-          </button>
-          <button className="outline" onClick={onPractice}>
-            Practise one you choose
+          <button className={waiting ? 'outline' : 'solid'} onClick={onStart}>
+            {waiting ? 'Start a new round' : 'Go to the trading desk'}
           </button>
         </div>
       </div>

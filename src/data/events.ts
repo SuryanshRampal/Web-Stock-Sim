@@ -1,38 +1,31 @@
-// The news events. Each one makes prices jump once, by impactPercent.
-// Company news stays mild. Big bad news is only for a sector or the whole market.
+// Everyday news for the companies that don't have accounts yet. Each story moves prices
+// once, by about impactPercent, on the day it comes out.
+//
+// The banks and IT companies aren't in here, because their news comes from their own
+// accounts. News about the whole market comes from the economy. Company news stays mild, and bigger bad news
+// is only for a whole sector.
 
 import type { Sector } from './stocks.ts'
 
-// An event is one of these three shapes. "type" says which one it is.
+// An event is one of these two shapes. "type" says which one it is.
 export type NewsEvent =
   | { type: 'company'; symbol: string; impactPercent: number; headline: string }
   | { type: 'sector'; sector: Sector; impactPercent: number; headline: string }
-  | { type: 'market'; impactPercent: number; headline: string }
 
 export const events: NewsEvent[] = [
   // One company
-  { type: 'company', symbol: 'TRCS', impactPercent: 3, headline: 'TRCS wins a large multi-year deal' },
-  { type: 'company', symbol: 'HDBCBANK', impactPercent: 2.5, headline: 'HDBC Bank adds more savings customers than its rivals' },
-  { type: 'company', symbol: 'SUNOPHARMA', impactPercent: 4, headline: 'Suno Pharma gets US approval for a new drug' },
   { type: 'company', symbol: 'RELIANZ', impactPercent: 2, headline: 'Relianz expands its retail business' },
-  { type: 'company', symbol: 'INFX', impactPercent: -4, headline: 'Infosyx lowers its revenue growth forecast' },
-  { type: 'company', symbol: 'ICIDIBANK', impactPercent: -3, headline: "ICIDI Bank's mobile app stops working for a day" },
+  { type: 'company', symbol: 'RELIANZ', impactPercent: -2, headline: 'Relianz closes part of a refinery for repairs' },
+  { type: 'company', symbol: 'ONGS', impactPercent: 3, headline: 'Oil & Natural Gas Syndicate finds gas off the east coast' },
+  { type: 'company', symbol: 'ONGS', impactPercent: -2.5, headline: 'Oil & Natural Gas Syndicate pumps less oil than planned' },
+  { type: 'company', symbol: 'SUNOPHARMA', impactPercent: 4, headline: 'Suno Pharma gets US approval for a new drug' },
+  { type: 'company', symbol: 'SUNOPHARMA', impactPercent: -3, headline: 'Suno Pharma’s new drug will arrive later than planned' },
+  { type: 'company', symbol: 'CYPLA', impactPercent: 3, headline: 'Cypla starts selling a new inhaler in the US' },
+  { type: 'company', symbol: 'CYPLA', impactPercent: -2.5, headline: 'Cypla cuts the prices of some of its medicines' },
 
   // One sector
-  { type: 'sector', sector: 'IT', impactPercent: 2, headline: 'Weaker rupee helps IT exporters' },
-  { type: 'sector', sector: 'IT', impactPercent: -4, headline: 'US clients cut spending on IT services' },
-  { type: 'sector', sector: 'Banking', impactPercent: 2.5, headline: 'RBI cuts the repo rate by 0.25%' },
-  { type: 'sector', sector: 'Banking', impactPercent: -4, headline: 'Bad loans rise across banks' },
-  { type: 'sector', sector: 'Energy', impactPercent: 3, headline: 'Global crude oil prices jump' },
+  { type: 'sector', sector: 'Energy', impactPercent: 3, headline: 'Government lowers tax on oil companies' },
   { type: 'sector', sector: 'Energy', impactPercent: -4, headline: 'Government raises tax on oil companies' },
+  { type: 'sector', sector: 'Pharma', impactPercent: 2.5, headline: 'US makes it easier to sell Indian medicines' },
   { type: 'sector', sector: 'Pharma', impactPercent: -3, headline: 'US regulator raises quality concerns at Indian drug plants' },
-
-  // The whole market
-  { type: 'market', impactPercent: 1.5, headline: 'Foreign investors buy Indian shares heavily' },
-  { type: 'market', impactPercent: 2, headline: 'Union Budget cheers investors' },
-  { type: 'market', impactPercent: 5, headline: 'Government cuts the corporate tax rate' },
-  { type: 'market', impactPercent: -1.5, headline: 'Foreign investors sell Indian shares heavily' },
-  { type: 'market', impactPercent: -2, headline: 'Global markets fall on US interest rate fears' },
-  { type: 'market', impactPercent: -5, headline: 'Election result surprises the market' },
-  { type: 'market', impactPercent: -10, headline: 'Pandemic fears cause panic selling' },
 ]

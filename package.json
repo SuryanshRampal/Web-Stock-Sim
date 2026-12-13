@@ -9,9 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.ts\"",
-    "measure": "node tests/measure.ts",
     "samples": "node tools/samples/makeFiles.ts",
-    "files": "node tools/makeFiles.ts"
+    "files": "node tools/makeFiles.ts",
+    "check:prices": "node tools/checkPrices.ts"
   },
   "dependencies": {
     "@fontsource-variable/libre-franklin": "^5.3.1",

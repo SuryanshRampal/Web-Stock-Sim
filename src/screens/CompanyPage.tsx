@@ -3,18 +3,20 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { Change } from '../components/Change.tsx'
-import { ReportReader, type BankFile } from '../components/ReportReader.tsx'
+import { ReportReader } from '../components/ReportReader.tsx'
 import { ShareChart } from '../components/ShareChart.tsx'
-import { bankLooks } from '../data/bankLooks.ts'
-import { events } from '../data/events.ts'
-import type { Bank, Owners } from '../engine/bank.ts'
+import { looks } from '../data/looks.ts'
 import { dateOfDay } from '../engine/calendar.ts'
 import { comingEvents, pastEvents, pastNews, type CompanyEvent } from '../engine/companyNews.ts'
+import type { Company, Kind } from '../engine/company.ts'
+import type { Owners } from '../engine/owners.ts'
 import { DAYS_PER_QUARTER, type Share } from '../engine/shareMarket.ts'
-import { otherBanks, shareRatios, type ShareRatios } from '../engine/shareRatios.ts'
+import { otherCompanies, shareRatios, type ShareRatios } from '../engine/shareRatios.ts'
+import { getDay } from '../engine/market.ts'
 import { isWeekend, worldOn } from '../engine/today.ts'
-import { makeReport } from '../files/bankLetters.ts'
-import { annualName, annualReport, crore, quarterlyResult, quarterName, rupees, type Look } from '../files/bankPages.ts'
+import type { World } from '../engine/world.ts'
+import { annualFile, resultsFile, type CompanyFile } from '../files/companyFiles.ts'
+import { annualName, crore, quarterName, rupees, type Look } from '../files/pages.ts'
 import type { RoundControls } from '../useRound.ts'
 import './CompanyPage.css'
 
@@ -33,15 +35,13 @@ const goTo = (id: string) => document.getElementById(id)!.scrollIntoView()
 
 export function CompanyPage({ symbol, round }: { symbol: string; round: RoundControls }) {
   const { market } = round.game
-  const started = market.tick > 0
-  const world = worldOn(market.opening.day)
-  const [file, setFile] = useState<BankFile | null>(null)
+  const world = worldOn(market.game, getDay(market))
+  const [file, setFile] = useState<CompanyFile | null>(null)
 
-  const position = world.now.banks.findIndex((item) => item.symbol === symbol)
-  const bank = world.now.banks[position]
+  const position = world.now.companies.findIndex((item) => item.symbol === symbol)
+  const company = world.now.companies[position]
   const share = world.market.shares[position]
-  const livePrice = started ? market.prices[symbol] : undefined
-  const facts = shareRatios(world, symbol, livePrice)
+  const facts = shareRatios(world, symbol)
 
   const reading = file !== null
   useEffect(() => {
@@ -55,16 +55,11 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
   }, [reading])
 
   // A file is only written when somebody opens it.
-  const look = bankLooks[symbol]
-  function openAnnual(year: number) {
-    const report = makeReport(bank, world.now.economy, look, year)
-    setFile({ title: `${bank.name}, annual report ${annualName(year)}`, look, pages: annualReport(report, year) })
+  const { economy } = world.now
+  const open: OpenFile = {
+    annual: (year) => setFile(annualFile(company, economy, year)),
+    results: (quarter) => setFile(resultsFile(company, economy, quarter)),
   }
-  function openResults(quarter: number) {
-    const report = makeReport(bank, world.now.economy, look, newestYear(bank))
-    setFile({ title: `${bank.name}, results for ${nameOf(quarter)}`, look, pages: quarterlyResult(report, quarter) })
-  }
-  const open: OpenFile = { annual: openAnnual, results: openResults }
 
   return (
     <div className="company">
@@ -80,7 +75,7 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
 
       <main>
         <div className="company-title" id="price">
-          <h1>{bank.name}</h1>
+          <h1>{company.name}</h1>
           <div className="company-price">
             <p>
               ₹{rupees(facts.price)} <Change percent={facts.change} />
@@ -98,7 +93,7 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
         </nav>
 
         <section className="company-columns" aria-label="Share price">
-          <ShareChart name={bank.name} closes={share.prices} livePrice={livePrice} />
+          <ShareChart name={company.name} closes={share.prices} />
           <Facts facts={facts} />
         </section>
 
@@ -106,12 +101,12 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
           <h2 className="company-heading" id="fundamentals-title">
             Fundamentals
           </h2>
-          <Ratios facts={facts} others={otherBanks(world)} />
+          <Ratios facts={facts} others={otherCompanies(world, company.kind)} />
           <div className="company-columns">
-            <Results bank={bank} share={share} />
-            <Files bank={bank} open={open} />
+            <Results company={company} share={share} />
+            <Files company={company} open={open} />
           </div>
-          <OwnersList owners={bank.owners} />
+          <OwnersList owners={company.owners} />
         </section>
 
         <section id="events" aria-labelledby="events-title">
@@ -128,7 +123,7 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
           <h2 className="company-heading" id="news-title">
             News
           </h2>
-          <News symbol={symbol} round={round} />
+          <News world={world} symbol={symbol} />
         </section>
       </main>
 
@@ -140,20 +135,20 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
 // Says which price this is, and whether the market is open. In the game, the market is
 // open while a round is being played.
 function PriceStatus({ round }: { round: RoundControls }) {
-  const { tick, opening } = round.game.market
-  const lastClose = fullDate.format(dateOfDay(opening.day))
-  if (round.over) {
-    return <Status open={false} title="Market closed" detail="Final price in your round" />
+  const { market } = round.game
+  const today = fullDate.format(dateOfDay(getDay(market)))
+  if (round.over) return <Status open={false} title="Market closed" detail={`Final price in your round, ${today}`} />
+  if (round.shutForResults) {
+    return <Status open={false} title="Market closed, results are out" detail={`Closing price, ${today}`} />
   }
-  if (tick > 0) {
-    const detail = round.running ? 'Current price' : `Current price, waiting at tick ${tick} while you read`
-    return <Status open title="Market open" detail={detail} />
+  if (market.tick > 0) {
+    return <Status open title="Market open" detail={`Current price, ${today}${round.running ? '' : '. The clock is stopped'}`} />
   }
   return (
     <Status
       open={false}
       title={isWeekend() ? 'Market closed for the weekend' : 'Market closed until you start trading'}
-      detail={`Last closing price, ${lastClose}`}
+      detail={`Last closing price, ${today}`}
     />
   )
 }
@@ -173,7 +168,7 @@ interface OpenFile {
   results: (quarter: number) => void
 }
 
-const newestYear = (bank: Bank) => Math.floor(bank.quarters.length / 4) - 1
+const newestYear = (company: Company) => Math.floor(company.quarters.length / 4) - 1
 const nameOf = (quarter: number) => quarterName(quarter).replace('-', ' ')
 
 // ---------- Under the chart ----------
@@ -210,15 +205,15 @@ function Facts({ facts }: { facts: ShareRatios }) {
   )
 }
 
-// ---------- The bank's files ----------
+// ---------- The company's files ----------
 
-function Files({ bank, open }: { bank: Bank; open: OpenFile }) {
-  const look = bankLooks[bank.symbol]
-  const year = newestYear(bank)
-  const quarters = Array.from({ length: 8 }, (_, i) => bank.quarters.length - 1 - i)
+function Files({ company, open }: { company: Company; open: OpenFile }) {
+  const look = looks[company.symbol]
+  const year = newestYear(company)
+  const quarters = Array.from({ length: 8 }, (_, i) => company.quarters.length - 1 - i)
   return (
     <div className="company-files">
-      <h3>The bank’s own reports</h3>
+      <h3>The company’s own reports</h3>
       <button className="company-cover" style={{ background: look.colour }} onClick={() => open.annual(year)}>
         <Mark look={look} />
         <span className="company-cover-title">Annual report {annualName(year)}</span>
@@ -238,7 +233,7 @@ function Files({ bank, open }: { bank: Bank; open: OpenFile }) {
   )
 }
 
-// The bank's symbol comes from our own bankLooks.ts, so it is safe to put on the page as it is.
+// The company's symbol comes from our own looks.ts, so it is safe to put on the page as it is.
 function Mark({ look }: { look: Look }) {
   return <svg viewBox="0 0 20 20" aria-hidden="true" dangerouslySetInnerHTML={{ __html: look.mark }} />
 }
@@ -248,14 +243,20 @@ function Mark({ look }: { look: Look }) {
 interface Ratio {
   name: string
   value: string
-  others: string // the average of the other banks
+  others: string // the average of other companies in the same business
   meaning: ReactNode
 }
 
 const times = (value: number) => value.toFixed(1)
 const percent = (value: number) => `${value.toFixed(2)}%`
 
-function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<typeof otherBanks> }) {
+// What to call the companies it is compared with.
+const otherNames: Record<Kind, string> = { bank: 'Other banks', it: 'Other IT companies' }
+const otherWords: Record<Kind, string> = { bank: 'simulated banks', it: 'simulated IT companies' }
+
+function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<typeof otherCompanies> }) {
+  const { strengths } = facts
+  const othersName = otherNames[strengths.kind]
   const pay: Ratio[] = [
     {
       name: 'Price to earnings (P/E)',
@@ -263,13 +264,13 @@ function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<type
       others: others.priceToEarnings ? times(others.priceToEarnings) : 'None',
       meaning: facts.priceToEarnings
         ? `You pay ₹${times(facts.priceToEarnings)} for every ₹1 of profit it made in the last year.`
-        : 'The bank made a loss in the last year, so there is no profit to compare the price with.',
+        : 'It made a loss in the last year, so there is no profit to compare the price with.',
     },
     {
       name: 'Price to book (P/B)',
       value: times(facts.priceToBook),
       others: times(others.priceToBook),
-      meaning: `You pay ₹${times(facts.priceToBook)} for every ₹1 of the bank’s own money.`,
+      meaning: `You pay ₹${times(facts.priceToBook)} for every ₹1 of the company’s own money.`,
     },
     {
       name: 'Dividend yield',
@@ -277,7 +278,7 @@ function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<type
       others: percent(others.dividendYield),
       meaning: facts.dividend > 0
         ? `Its newest dividend is ₹${rupees(facts.dividend)} a share. That is ₹${rupees(facts.dividendYield)} for every ₹100 of shares.`
-        : 'The bank isn’t paying a dividend this year.',
+        : 'It isn’t paying a dividend this year.',
     },
   ]
   const get: Ratio[] = [
@@ -287,40 +288,55 @@ function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<type
       others: percent(others.returnOnEquity),
       meaning: `It made ₹${rupees(facts.returnOnEquity)} of profit in the last year on every ₹100 of its own money.`,
     },
-    {
-      name: 'Lending margin (NIM)',
-      value: percent(facts.margin),
-      others: percent(others.margin),
-      meaning: `After paying savers, it kept ₹${rupees(facts.margin)} of interest on every ₹100 it lent or invested.`,
-    },
-    {
-      name: 'Bad loans (gross NPA)',
-      value: percent(facts.badLoans),
-      others: percent(others.badLoans),
-      meaning: `Of every ₹100 it has lent, ₹${rupees(facts.badLoans)} is officially counted as bad.`,
-    },
+    ...(strengths.kind === 'bank' ? [
+      {
+        name: 'Lending margin (NIM)',
+        value: percent(strengths.margin),
+        others: percent(others.margin),
+        meaning: `After paying savers, it kept ₹${rupees(strengths.margin)} of interest on every ₹100 it lent or invested.`,
+      },
+      {
+        name: 'Bad loans (gross NPA)',
+        value: percent(strengths.badLoans),
+        others: percent(others.badLoans),
+        meaning: `Of every ₹100 it has lent, ₹${rupees(strengths.badLoans)} is officially counted as bad.`,
+      },
+    ] : [
+      {
+        name: 'Operating margin',
+        value: percent(strengths.margin),
+        others: percent(others.margin),
+        meaning: `After paying its staff and running costs, it kept ₹${rupees(strengths.margin)} of every ₹100 clients paid.`,
+      },
+      {
+        name: 'Revenue growth, in dollars',
+        value: percent(strengths.growth),
+        others: percent(others.growth),
+        meaning: `It did ${percent(Math.abs(strengths.growth))} ${strengths.growth < 0 ? 'less' : 'more'} work for clients than in the year before. Most of them pay in dollars.`,
+      },
+    ]),
   ]
   return (
     <div className="company-ratios">
-      <RatioTable title="What you pay" ratios={pay} />
-      <RatioTable title="What you get" ratios={get} />
+      <RatioTable title="What you pay" ratios={pay} othersName={othersName} />
+      <RatioTable title="What you get" ratios={get} othersName={othersName} />
       <p className="company-note">
-        Earnings were ₹{rupees(facts.eps)} a share in the last year (EPS), and the bank’s own money is ₹{rupees(facts.bookValue)} a
-        share (book value). “Other banks” is the average of six more simulated banks.
+        Earnings were ₹{rupees(facts.eps)} a share in the last year (EPS), and the company’s own money is ₹{rupees(facts.bookValue)} a
+        share (book value). “{othersName}” is the average of six more {otherWords[strengths.kind]}.
       </p>
     </div>
   )
 }
 
-function RatioTable({ title, ratios }: { title: string; ratios: Ratio[] }) {
+function RatioTable({ title, ratios, othersName }: { title: string; ratios: Ratio[]; othersName: string }) {
   return (
     <table>
       <caption>{title}</caption>
       <thead>
         <tr>
           <th scope="col">Ratio</th>
-          <th scope="col">This bank</th>
-          <th scope="col">Other banks</th>
+          <th scope="col">This company</th>
+          <th scope="col">{othersName}</th>
         </tr>
       </thead>
       <tbody>
@@ -341,8 +357,8 @@ function RatioTable({ title, ratios }: { title: string; ratios: Ratio[] }) {
 
 // ---------- Results against forecasts ----------
 
-function Results({ bank, share }: { bank: Bank; share: Share }) {
-  const next = bank.quarters.length // the quarter that isn't over yet
+function Results({ company, share }: { company: Company; share: Share }) {
+  const next = company.quarters.length // the quarter that isn't over yet
   const shown = Array.from({ length: 6 }, (_, i) => next - 1 - i)
   return (
     <div className="company-results">
@@ -369,8 +385,8 @@ function Results({ bank, share }: { bank: Bank; share: Share }) {
             </td>
           </tr>
           {shown.map((index) => {
-            const { profit } = bank.quarters[index]
-            const yearAgo = bank.quarters[index - 4].profit
+            const { profit } = company.quarters[index]
+            const yearAgo = company.quarters[index - 4].profit
             const before = share.prices[index * DAYS_PER_QUARTER]
             const after = share.prices[index * DAYS_PER_QUARTER + 1] as number | undefined
             return (
@@ -463,26 +479,10 @@ function EventName({ event, open }: { event: CompanyEvent; open?: OpenFile }) {
 
 // ---------- News ----------
 
-// Which headlines on the trading desk matter to this company?
-function matters(headline: string, symbol: string): boolean {
-  const event = events.find((item) => item.headline === headline)
-  if (!event) return false
-  if (event.type === 'company') return event.symbol === symbol
-  return event.type === 'market' || event.sector === 'Banking'
-}
-
-function News({ symbol, round }: { symbol: string; round: RoundControls }) {
-  const { market } = round.game
-  const live = market.news.filter((item) => matters(item.headline, symbol))
+function News({ world, symbol }: { world: World; symbol: string }) {
   return (
     <ul className="company-list company-news">
-      {live.map((item, i) => (
-        <li key={`live ${live.length - i}`}>
-          <time>In your round, tick {item.tick}</time>
-          <p>{item.headline}</p>
-        </li>
-      ))}
-      {pastNews(worldOn(market.opening.day), symbol, 12).map(({ day, headline, about, reaction }) => (
+      {pastNews(world, symbol, 12).map(({ day, headline, about, reaction }) => (
         <li key={`${day} ${headline}`}>
           <time>{shortDate.format(dateOfDay(day))}</time>
           <p>{headline}</p>

@@ -1,73 +1,41 @@
-// The report card at the end of a round: the goal, and whether it was met.
+// The report card at the end of a round. Every round has the same two goals, because you
+// never know what kind of market you are in: do better than buy and hold, and have a
+// smaller fall along the way.
 
-import { getMarkets, INVESTED_TICKS, type Game } from './game.ts'
+import { INVESTED_TICKS, type Game } from './game.ts'
 import { getFeesPaid } from './portfolio.ts'
-import type { ScenarioName } from './scenarios.ts'
 
-export const MAX_FALL = 10 // percent, for the Crash goal
+export const GOAL = 'Beat buy and hold, with a smaller biggest fall'
 
-const goals: Record<ScenarioName, string> = {
-  'Bull Market': 'Beat buy and hold',
-  'Bear Market': 'Lose less than buy and hold',
-  Crash: `Never fall more than ${MAX_FALL}% from your highest point`,
-  Sideways: 'End with a profit after fees',
-  Realistic: 'Beat buy and hold',
-}
-
-export type Verdict = 'met' | 'missed' | 'not graded'
+export type Verdict = 'met' | 'half met' | 'missed' | 'not graded'
 
 export interface Report {
-  goal: string
   verdict: Verdict
   yourReturn: number
   holdReturn: number
   biggestFall: number // the user's worst drop from a high point, in percent
+  holdFall: number // the same for buy and hold
   investedTicks: number
   trades: number
   feesPaid: number
 }
 
-// The goal for this round, or null while a Challenge round is still a secret.
-export function getGoal(game: Game): string | null {
-  const kind = getGoalKind(game)
-  return kind && goals[kind]
-}
-
-export function getReport(game: Game): Report | null {
-  const kind = getGoalKind(game)
-  if (!kind) return null
-
-  const { record, portfolio } = game
+export function getReport({ record, portfolio }: Game): Report {
   const yourReturn = record.you.at(-1)!
   const holdReturn = record.hold.at(-1)!
   const biggestFall = getBiggestFall(record.you)
+  const holdFall = getBiggestFall(record.hold)
 
-  let met = yourReturn > holdReturn
-  if (kind === 'Crash') met = biggestFall <= MAX_FALL
-  if (kind === 'Sideways') met = yourReturn > 0
-
-  let verdict: Verdict = met ? 'met' : 'missed'
+  const goalsMet = Number(yourReturn > holdReturn) + Number(biggestFall < holdFall)
+  let verdict = (['missed', 'half met', 'met'] as const)[goalsMet] as Verdict
   if (record.investedTicks < INVESTED_TICKS) verdict = 'not graded'
 
   return {
-    goal: goals[kind],
-    verdict,
-    yourReturn,
-    holdReturn,
-    biggestFall,
+    verdict, yourReturn, holdReturn, biggestFall, holdFall,
     investedTicks: record.investedTicks,
     trades: portfolio.trades.length,
     feesPaid: getFeesPaid(portfolio),
   }
-}
-
-// Which goal applies. A Practice round that switched market has no single
-// market to judge, so it uses the Realistic goal.
-function getGoalKind(game: Game): ScenarioName | null {
-  const markets = getMarkets(game)
-  if (!markets) return null
-  if (game.mode === 'challenge') return game.market.scenario.name
-  return markets.length > 1 ? 'Realistic' : markets[0]
 }
 
 // The worst drop from a high point to a later low point, in percent.

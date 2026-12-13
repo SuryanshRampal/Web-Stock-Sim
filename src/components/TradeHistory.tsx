@@ -1,10 +1,14 @@
 // Every buy and sell in this round, newest first.
 
+import { dateOfDay } from '../engine/calendar.ts'
 import { formatNumber } from '../engine/format.ts'
 import type { Trade } from '../engine/portfolio.ts'
 import './TradeHistory.css'
 
-export function TradeHistory({ trades }: { trades: Trade[] }) {
+const shortDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+// "firstDay" is the day the round started, which turns a trade's tick into a date.
+export function TradeHistory({ trades, firstDay }: { trades: Trade[]; firstDay: number }) {
   return (
     <section className="trades" aria-labelledby="trades-title">
       <h2 id="trades-title">Your trades</h2>
@@ -22,7 +26,7 @@ export function TradeHistory({ trades }: { trades: Trade[] }) {
                     {trade.type === 'buy' ? 'Bought' : 'Sold'} {trade.quantity} {trade.symbol}
                   </span>
                   <span>{formatNumber(trade.quantity * trade.price)}</span>
-                  <small>Tick {trade.tick}</small>
+                  <small>{shortDate.format(dateOfDay(firstDay + trade.tick))}</small>
                   <small>at {formatNumber(trade.price)}</small>
                 </li>
               ))

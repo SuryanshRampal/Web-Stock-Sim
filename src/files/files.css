@@ -1,4 +1,4 @@
-/* Look of the sample bank files. --brand is set for each bank. */
+/* Look of every company's files. --brand is set for each company. */
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; }
 body { font: 400 9.2pt/1.45 'Libre Franklin', sans-serif; color: #1d1f21; -webkit-print-color-adjust: exact; }
@@ -38,6 +38,10 @@ tr.total td { font-weight: 650; border-top: 0.25mm solid #1d1f21; border-bottom:
 .one-page h1 { font-size: 20pt; }
 .one-page .notes { margin-top: 2.5mm; font-size: 7.5pt; line-height: 1.35; }
 .one-page .notes li + li { margin-top: 0.6mm; }
+
+/* Tables on one page that share the same columns. */
+.same-columns table { table-layout: fixed; }
+.same-columns th:first-child { width: 46%; }
 
 /* Cover */
 .cover { background: var(--brand); color: #fff; padding: 24mm 22mm; }

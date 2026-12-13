@@ -8,7 +8,8 @@
 import type { Bank } from '../engine/bank.ts'
 import type { Economy } from '../engine/economy.ts'
 import { randomWhole, type RandomSource } from '../engine/random.ts'
-import { crore, percent, rupees, type Look, type Report, type Words, type YearView } from './bankPages.ts'
+import type { Report, YearView } from './bankPages.ts'
+import { crore, percent, rupees, type Look, type Words } from './pages.ts'
 
 const one = percent(1)
 const two = percent(2)
@@ -147,7 +148,7 @@ function writeBankWords(bank: Bank, economy: Economy, yearIndex: number, years: 
 }
 
 // Puts everything together for one of the game's banks.
-export function makeReport(bank: Bank, economy: Economy, look: Look, yearIndex: number): Report {
+export function makeBankReport(bank: Bank, economy: Economy, look: Look, yearIndex: number): Report {
   return {
     accounts: bank,
     look,

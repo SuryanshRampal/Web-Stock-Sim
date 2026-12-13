@@ -237,7 +237,7 @@
 
 /* ---------- Files ---------- */
 
-/* The report stands on the page like a real one, in the bank's own colour. */
+/* The report stands on the page like a real one, in the company's own colour. */
 .company-cover {
   display: flex;
   flex-direction: column;
@@ -437,7 +437,7 @@
   font-weight: 400;
 }
 
-/* The full width stands for the whole bank. */
+/* The full width stands for the whole company. */
 .company-bar-line {
   grid-column: 1 / -1;
   order: 1;

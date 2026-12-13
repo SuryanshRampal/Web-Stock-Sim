@@ -3,14 +3,12 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bankLooks } from '../src/data/bankLooks.ts'
 import { bankProfiles } from '../src/data/banks.ts'
 import { addBankQuarter, createBank, createBanks, type Bank, type BankStory } from '../src/engine/bank.ts'
 import { getYears, ratios } from '../src/engine/bankAccounts.ts'
 import { addQuarter, createEconomy } from '../src/engine/economy.ts'
-import { makeReport } from '../src/files/bankLetters.ts'
-import { annualReport, quarterlyResult } from '../src/files/bankPages.ts'
-import { findProblems } from '../tools/checkBank.ts'
+import { annualFile, resultsFile } from '../src/files/companyFiles.ts'
+import { findProblems } from '../tools/checkAccounts.ts'
 
 const HISTORY = 12
 
@@ -118,12 +116,8 @@ test('the files never show a missing number or give the story away', () => {
   for (let seed = 0; seed < 200; seed++) {
     const { economy, banks } = play(seed, 4)
     for (const bank of banks) {
-      const look = bankLooks[bank.symbol]
-      const pages = [
-        ...annualReport(makeReport(bank, economy, look, 2), 2),
-        ...annualReport(makeReport(bank, economy, look, 3), 3),
-        ...quarterlyResult(makeReport(bank, economy, look, 2), 12 + (seed % 4)),
-      ].join('')
+      const files = [annualFile(bank, economy, 2), annualFile(bank, economy, 3), resultsFile(bank, economy, 12 + (seed % 4))]
+      const pages = files.flatMap((file) => file.pages).join('')
       assert.doesNotMatch(pages, /undefined|NaN|Infinity|\[object/, `seed ${seed}`)
       for (const { story } of bank.stories) {
         // "steady" is left out because it is an ordinary word that a letter may use.

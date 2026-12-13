@@ -3,30 +3,41 @@
 // - Belief: what investors think the share is worth. It jumps when results come out,
 //   because the price already includes what people expected. Good results that were
 //   expected change little, and good results that disappoint push the price down.
+//   Between results, part of the story slowly leaks out, so the price moves early.
 // - Mood: fear and excitement, which pull the price away for a while. Part of it is
-//   shared by the whole market, and part belongs to each share.
+//   shared by the whole market, part by companies in the same business, and part belongs
+//   to each share. Moods swing more in nervous times, which come after big news and take
+//   weeks to calm down.
+//
+// "npm run check:prices" compares all this with real Indian shares.
 
-import type { Bank } from './bank.ts'
+import {
+  expectedGain, marketSwing, newsInQuarter, ordinaryProfit, publishedWorth, realWorth, type Company, type CompanyNews, type Kind,
+} from './company.ts'
 import type { EconomyQuarter, Surprise } from './economy.ts'
 import { nextRandom, randomBetween, randomWhole, wobble, type RandomSource } from './random.ts'
-import { ordinaryProfit, publishedWorth, realWorth } from './shareValue.ts'
 
 export const DAYS_PER_QUARTER = 62
 export const DAYS_PER_YEAR = DAYS_PER_QUARTER * 4
 
-export interface Share {
+export interface Share extends RandomSource {
   symbol: string
   belief: number // rupees
   mood: number // 0.1 means the price is about 10% above what investors believe it is worth
+  hints: number // how much belief will shift before the next results, as news leaks out
   lean: number // how much belief will shift before the next results, as investors learn from the last ones
   prices: number[] // one for each day
   forecasts: number[] // the profit analysts expected for each quarter, in crores
   worth: number[] // the real worth at each results day. Keep this from the player.
+  coming: { day: number; type: CompanyNews['type']; jump: number } | null // news later this quarter. Keep it from the player.
+  news: { day: number; type: CompanyNews['type'] }[] // news so far, oldest first
 }
 
 export interface ShareMarket extends RandomSource {
   mood: number // the whole market's mood
+  sectorMoods: Record<Kind, number>
   push: number // news that is still sinking in
+  nerves: number // 1 is a normal day, and 2 means prices swing twice as much
   newsDay: number // the day of this quarter when any surprise in the economy becomes news
   trend: number // where the index would be without any mood
   index: number[] // the whole market's level, one for each day
@@ -46,58 +57,96 @@ const marketReaction: Record<Surprise, number> = {
 
 const INDEX_START = 19000
 const INSIGHT = 0.3 // how much investors know beyond the published accounts
+const BIGGEST_DAY = 0.07 // the most that one piece of news moves the whole market in a day
 const CATCH_UP = 0.85 // how far belief moves on results day. The rest takes longer to sink in.
 const LEARNING = 0.7 // how much of one surprise investors expect to see again next time
 const BIGGEST_LEAN = 0.05 // one shock doesn't teach them much, because it may just be bad luck
-const BIGGEST_SURPRISE = 0.28 // even shocking results rarely move a big bank more than this in one day
+const BIGGEST_SURPRISE = 0.28 // even shocking results rarely move a big share more than this in one day
 const OVERDO = 0.12 // a surprise also moves the mood, so prices often go a little too far
 const ANALYST_SKILL = 0.3 // 0 would be a guess from the past, 1 would be knowing the answer
+const BIGGEST_NEWS = 0.06 // the most that news about one company moves its share
+
+// How each kind of share behaves. Real IT shares move together, and follow the rest of
+// the market less than banks do. Their results also surprise people more.
+interface Habits {
+  sectorMood: number // how much moods swing in a day, for the whole sector and for each share
+  ownMood: number
+  usualGrowth: number // what analysts expect when they know nothing else
+  heardEarly: number // how much of the next results investors work out before they are published
+  talk: number // how much the boss's words on results day move the share, whatever the accounts say
+}
+const habits: Record<Kind, Habits> = {
+  bank: { sectorMood: 0, ownMood: 0.0105, usualGrowth: 0.12, heardEarly: 0.55, talk: 0 },
+  it: { sectorMood: 0.0074, ownMood: 0.007, usualGrowth: 0.08, heardEarly: 0.05, talk: 0.018 },
+}
 
 // What investors think a share is worth, once results are out.
-function investorsView(bank: Bank, interestRate: number): number {
-  const published = publishedWorth(bank, interestRate)
-  const real = realWorth(bank, interestRate)
+function investorsView(company: Company, interestRate: number): number {
+  const published = publishedWorth(company, interestRate)
+  const real = realWorth(company, interestRate)
   return published ** (1 - INSIGHT) * real ** INSIGHT
 }
 
-// Opens the market, on the day the banks' first results are published.
-export function openMarket(banks: Bank[], interestRate: number, seed: number): ShareMarket {
+// Opens the market, on the day the first results are published.
+export function openMarket(companies: Company[], interestRate: number, seed: number): ShareMarket {
   const random: RandomSource = { randomState: seed }
   const mood = wobble(random, 0.03)
-  const shares = banks.map((bank): Share => {
-    const belief = investorsView(bank, interestRate)
-    const ownMood = wobble(random, 0.04)
+  const shares = companies.map((company, i): Share => {
+    const belief = investorsView(company, interestRate)
+    // Each share has its own random numbers, so adding a company never changes the others.
+    const own: RandomSource = { randomState: seed ^ Math.imul(i + 1, 0x9e3779b1) }
+    const ownMood = wobble(own, 0.04)
     return {
-      symbol: bank.symbol, belief, mood: ownMood, lean: 0, forecasts: [bank.quarters[0].profit],
-      prices: [belief * Math.exp(mood + ownMood)], worth: [realWorth(bank, interestRate)],
+      symbol: company.symbol, belief, mood: ownMood, hints: 0, lean: 0, forecasts: [company.quarters[0].profit],
+      prices: [belief * Math.exp(mood * marketSwing(company) + ownMood)], worth: [realWorth(company, interestRate)],
+      coming: null, news: [], randomState: own.randomState,
     }
   })
   return {
-    mood, push: 0, newsDay: 0, trend: INDEX_START, index: [INDEX_START * Math.exp(mood)], shares, surprises: [],
+    mood, sectorMoods: { bank: 0, it: 0 }, push: 0, nerves: 1, newsDay: 0, trend: INDEX_START, index: [INDEX_START * Math.exp(mood)], shares, surprises: [],
     randomState: random.randomState,
   }
 }
 
 // Starts a new quarter: analysts make their forecasts, and the date of any big news is
-// set. "coming" is how each bank will look when the quarter is over.
-export function startQuarter(market: ShareMarket, coming: Bank[]): ShareMarket {
+// set. "coming" is how each company will look when the quarter is over.
+export function startQuarter(market: ShareMarket, coming: Company[], comingRate: number): ShareMarket {
   const random: RandomSource = { randomState: market.randomState }
   const newsDay = randomWhole(random, 4, DAYS_PER_QUARTER - 12)
-  const shares = market.shares.map((share, i) => ({
-    ...share, forecasts: [...share.forecasts, forecastProfit(coming[i], random)],
-  }))
+  const shares = market.shares.map((share, i): Share => {
+    const own: RandomSource = { randomState: share.randomState }
+    const company = coming[i]
+    const forecast = forecastProfit(company, own)
+    const view = investorsView(company, comingRate)
+
+    // News about this company moves its share by what the news is worth, in one day.
+    const news = newsInQuarter(company)
+    const jump = news ? limit(Math.log(view / investorsView(news.without, comingRate)), BIGGEST_NEWS) : 0
+    const firstDay = market.index.length // the first trading day of this quarter
+    const day = firstDay + randomWhole(own, 3, DAYS_PER_QUARTER - 8)
+
+    // Where belief would end up with no other news, against what the results will show.
+    const before: Company = { ...company, quarters: company.quarters.slice(0, -1) } as Company
+    const expected = share.belief * (1 + expectedGain(before, forecast))
+    const gap = Math.log(view / expected) - jump
+    return {
+      ...share, hints: limit(gap, BIGGEST_SURPRISE) * habits[company.kind].heardEarly, forecasts: [...share.forecasts, forecast],
+      coming: news && { day, type: news.type, jump }, randomState: own.randomState,
+    }
+  })
   return { ...market, newsDay, shares, randomState: random.randomState }
 }
 
 // Analysts start from the same quarter last year and assume recent growth will continue.
 // They also hear a little about how the quarter is really going, but never about bad luck.
-function forecastProfit(coming: Bank, random: RandomSource): number {
+function forecastProfit(coming: Company, random: RandomSource): number {
+  const { usualGrowth } = habits[coming.kind]
   const index = coming.quarters.length - 1
   const actual = ordinaryProfit(coming, index)
   let guess = ordinaryProfit(coming, index - 1)
   if (index >= 4) {
-    const recent = index >= 5 ? ordinaryProfit(coming, index - 1) / ordinaryProfit(coming, index - 5) - 1 : 0.12
-    const growth = Math.min(0.35, Math.max(-0.2, recent * 0.6 + 0.12 * 0.4))
+    const recent = index >= 5 ? ordinaryProfit(coming, index - 1) / ordinaryProfit(coming, index - 5) - 1 : usualGrowth
+    const growth = Math.min(0.35, Math.max(-0.2, recent * 0.6 + usualGrowth * 0.4))
     guess = ordinaryProfit(coming, index - 4) * (1 + growth)
   }
   const forecast = guess * (1 - ANALYST_SKILL) + actual * ANALYST_SKILL
@@ -106,54 +155,77 @@ function forecastProfit(coming: Bank, random: RandomSource): number {
 
 // One trading day. "before" and "coming" are the economy last quarter and this quarter.
 export function addDay(
-  market: ShareMarket, day: number, banks: Bank[], before: EconomyQuarter, coming: EconomyQuarter,
+  market: ShareMarket, day: number, companies: Company[], before: EconomyQuarter, coming: EconomyQuarter,
 ): ShareMarket {
   const random: RandomSource = { randomState: market.randomState }
 
-  // Big news arrives on its day, then takes a couple of weeks to sink in fully.
-  let push = market.push
+  // Most of any big news hits prices on the day it arrives, so nobody can sell first. The
+  // rest sinks in over a couple of weeks. Sometimes the first reaction was too strong,
+  // and then prices come part of the way back.
+  let sinking = market.push * 0.16
+  let push = market.push - sinking
   let { surprises } = market
   if (day === market.newsDay && coming.surprise) {
     surprises = [...surprises, { day: market.index.length, surprise: coming.surprise }]
-    push += (marketReaction[coming.surprise] / 100) * randomBetween(random, 0.6, 1.4)
+    const total = (marketReaction[coming.surprise] / 100) * randomBetween(random, 0.6, 1.4)
+    const atOnce = limit(total * randomBetween(random, 0.6, 1.2), BIGGEST_DAY)
+    sinking += atOnce
+    push += total - atOnce
   }
-  const sinking = push * 0.16
-  push -= sinking
 
   // Moods wander, and slowly drift back to calm.
-  const mood = market.mood * (1 - 1 / 85) + sinking + busyDay(random, 0.0075)
+  const shock = busyDay(random, 0.0066)
+  const mood = market.mood * (1 - 1 / 130) + sinking + shock * market.nerves
+  // Big news and wild days make everyone nervous, and quiet days slowly calm them down.
+  // Only the shock itself counts here, or fear would feed on itself and never end.
+  const alarm = Math.max(0, Math.abs(shock) - 0.015) * 40 + Math.abs(sinking) * 14
+  const nerves = Math.min(3, 1 + (market.nerves - 1) * 0.97 + alarm)
+
+  // Moods inside one business, such as IT.
+  const sectorMoods = { ...market.sectorMoods }
+  for (const kind of Object.keys(habits) as Kind[]) {
+    sectorMoods[kind] = sectorMoods[kind] * (1 - 1 / 90) + busyDay(random, habits[kind].sectorMood) * (0.6 + 0.4 * nerves)
+  }
 
   // The market grows with the economy, and is worth less when interest rates rise.
+  const today = market.index.length
   const yearlyGrowth = (coming.growth + coming.inflation) / 100
   const rateEffect = ((coming.interestRate - before.interestRate) * -0.035) / DAYS_PER_QUARTER
   const trend = market.trend * (1 + yearlyGrowth / DAYS_PER_YEAR + rateEffect)
 
   const shares = market.shares.map((share, i): Share => {
-    const { sheet, unsecured, grossLoans } = banks[i].quarters.at(-1)!
-    // If all goes as expected, the bank's own money grows a little every day.
-    const growth = (share.forecasts.at(-1)! * 0.78) / sheet.equity / DAYS_PER_QUARTER
-    const belief = share.belief * (1 + growth + rateEffect + share.lean / DAYS_PER_QUARTER)
-    const ownMood = share.mood * (1 - 1 / 55) + busyDay(random, 0.0095)
-    // Banks with many personal loans swing more with the market.
-    const swing = Math.min(1.4, Math.max(0.85, 0.85 + (unsecured / grossLoans) * 1.6))
-    const price = belief * Math.exp(mood * swing + ownMood)
-    return { ...share, belief, mood: ownMood, prices: [...share.prices, price] }
+    const own: RandomSource = { randomState: share.randomState }
+    const company = companies[i]
+    // If all goes as expected, the company is worth a little more every day.
+    const growth = expectedGain(company, share.forecasts.at(-1)!) / DAYS_PER_QUARTER
+    let belief = share.belief * (1 + growth + rateEffect + (share.lean + share.hints) / DAYS_PER_QUARTER)
+    let { news } = share
+    if (share.coming?.day === today) {
+      belief *= Math.exp(share.coming.jump)
+      news = [...news, { day: today, type: share.coming.type }]
+    }
+    const ownMood = share.mood * (1 - 1 / 55) + busyDay(own, habits[company.kind].ownMood) * (0.6 + 0.4 * nerves)
+    const price = belief * Math.exp(mood * marketSwing(company) + sectorMoods[company.kind] + ownMood)
+    return { ...share, belief, mood: ownMood, news, prices: [...share.prices, price], randomState: own.randomState }
   })
   const index = [...market.index, trend * Math.exp(mood)]
-  return { ...market, push, mood, trend, index, shares, surprises, randomState: random.randomState }
+  return { ...market, push, nerves, mood, sectorMoods, trend, index, shares, surprises, randomState: random.randomState }
 }
 
 // Results day. Investors compare what they believed with what the accounts now say.
-export function publishResults(market: ShareMarket, banks: Bank[], interestRate: number): ShareMarket {
+export function publishResults(market: ShareMarket, companies: Company[], interestRate: number): ShareMarket {
   const shares = market.shares.map((share, i): Share => {
-    const gap = Math.log(investorsView(banks[i], interestRate) / share.belief)
+    const gap = Math.log(investorsView(companies[i], interestRate) / share.belief)
     const surprise = limit(gap, BIGGEST_SURPRISE)
+    const own: RandomSource = { randomState: share.randomState }
+    const talk = busyDay(own, habits[companies[i].kind].talk)
     return {
       ...share,
       belief: share.belief * Math.exp(surprise * CATCH_UP),
-      mood: share.mood + surprise * OVERDO,
+      mood: share.mood + surprise * OVERDO + talk,
       lean: limit((share.lean + surprise) * LEARNING, BIGGEST_LEAN),
-      worth: [...share.worth, realWorth(banks[i], interestRate)],
+      worth: [...share.worth, realWorth(companies[i], interestRate)],
+      randomState: own.randomState,
     }
   })
   return { ...market, shares }

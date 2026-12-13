@@ -1,8 +1,8 @@
-// Joins the trading desk to the companies' price histories, so that both always show
-// the same price.
+// Looks up any day of any game. The trading desk and the company pages both use this, so
+// they always show the same prices, reports and news.
 //
-// A company's history runs up to the last trading day before today. A round then
-// opens at that price, and everything after it happens in the round.
+// A game's history runs up to the last trading day before today. A round starts there,
+// and then lives through the days that come after it.
 
 import { stocks } from '../data/stocks.ts'
 import { dateOfDay } from './calendar.ts'
@@ -10,16 +10,12 @@ import { DAYS_PER_QUARTER } from './shareMarket.ts'
 import { simpleHistory } from './simpleHistory.ts'
 import { createWorld, HISTORY, isResultsDay, nextDay, openResults, type World } from './world.ts'
 
-const GAME_NUMBER = 11 // which simulated history everyone gets, until a new round can choose its own
+// The game a new visitor starts with. It is ordinary on purpose: every share's year is well
+// inside what real ones have had. Every round after that gets a new game of its own.
+export const FIRST_GAME = 338
 
 // Days are counted from 30 June 2023. Every history reaches at least this one: 31 March 2026.
 export const FIRST_START = (HISTORY - 1) * DAYS_PER_QUARTER
-
-// Where a round begins: the last day of the history, and every share's price on it.
-export interface Opening {
-  day: number
-  prices: Record<string, number>
-}
 
 const MINUTE = 60 * 1000
 const INDIA = 330 * MINUTE // India's clock is five and a half hours ahead of UTC
@@ -40,40 +36,38 @@ export function isWeekend(now = new Date()): boolean {
   return weekday === 0 || weekday === 6
 }
 
-// The companies and their history, as they stood at the end of a day.
-let newest: { day: number; world: World } | null = null // saves working out the same day again
-export function worldOn(day: number): World {
-  if (newest?.day === day) return newest.world
-  let world = createWorld(GAME_NUMBER)
+// Everything in one game, as it stood at the end of a day. A game number always gives the
+// same past and the same future. If results came out that evening, they are included.
+let newest: { game: number; day: number; world: World } | null = null // saves starting again from day 0
+export function worldOn(game: number, day: number): World {
+  if (newest?.game === game && newest.day === day) return newest.world
+  let world = newest?.game === game && newest.day < day ? newest.world : createWorld(game)
   while (world.market.index.length - 1 < day) world = nextDay(world)
   if (isResultsDay(world)) world = openResults(world)
-  newest = { day, world }
+  newest = { game, day, world }
   return world
 }
 
+// Do results come out on the evening of this day?
+export const isResultsEvening = (day: number) => day % DAYS_PER_QUARTER === 0
+
 // Every company's closing price on each day, up to the one given.
-let newestCloses: { day: number; closes: Record<string, number[]> } | null = null
-export function closesUpTo(day: number): Record<string, number[]> {
-  if (newestCloses?.day === day) return newestCloses.closes
-  const { shares, index } = worldOn(day).market
+let newestCloses: { game: number; day: number; closes: Record<string, number[]> } | null = null
+export function closesUpTo(game: number, day: number): Record<string, number[]> {
+  if (newestCloses?.game === game && newestCloses.day === day) return newestCloses.closes
+  const { shares, index } = worldOn(game, day).market
   const closes = Object.fromEntries(stocks.map((stock) => {
     const { symbol, price } = stock
-    // The banks have a history of their own, shaped by their accounts.
+    // Companies with accounts have a history of their own.
     if (price === null) return [symbol, shares.find((share) => share.symbol === symbol)!.prices]
-    return [symbol, simpleHistory(stock, index, FIRST_START, price)]
+    return [symbol, simpleHistory(stock, game, index, FIRST_START, price)]
   }))
-  newestCloses = { day, closes }
+  newestCloses = { game, day, closes }
   return closes
 }
 
-// A round opens where every company's history ends.
-export function openingOn(day: number): Opening {
-  const closes = closesUpTo(day)
-  return { day, prices: Object.fromEntries(stocks.map(({ symbol }) => [symbol, closes[symbol].at(-1)!])) }
-}
-
-// How much the whole market moved on a day, in percent.
-export function marketMoveOn(day: number): number {
-  const { index } = worldOn(day).market
-  return (index[day] / index[day - 1] - 1) * 100
+// Every company's price at the end of a day.
+export function pricesOn(game: number, day: number): Record<string, number> {
+  const closes = closesUpTo(game, day)
+  return Object.fromEntries(stocks.map(({ symbol }) => [symbol, closes[symbol][day]]))
 }

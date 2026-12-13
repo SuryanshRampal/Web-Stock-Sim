@@ -2,7 +2,7 @@
 // the trading game otherwise. The game stays in place behind it, so nothing is lost.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { bankProfiles } from './data/banks.ts'
+import { hasAccounts } from './engine/company.ts'
 import { CompanyPage } from './screens/CompanyPage.tsx'
 import { Desk } from './screens/Desk.tsx'
 import { FrontPage } from './screens/FrontPage.tsx'
@@ -22,7 +22,7 @@ function App() {
   const round = useRound()
   const address = useSyncExternalStore(watchAddress, () => window.location.hash)
   const [page, symbol] = address.slice(1).split('/')
-  const reading = page === 'company' && bankProfiles.some((bank) => bank.symbol === symbol)
+  const reading = page === 'company' && hasAccounts(symbol)
 
   // Going back to the desk returns to the desk, and anything else starts at the top.
   useEffect(() => {
@@ -51,10 +51,14 @@ function TradingGame({ round }: { round: RoundControls }) {
     return () => clearTimeout(timer)
   }, [round.over])
 
-  function start(begin: () => void) {
-    begin()
+  // The desk opens with the clock stopped, so there is time to read before trading.
+  function openDesk() {
     setShowResult(false)
     document.getElementById('desk')?.scrollIntoView()
+  }
+  function startNew() {
+    round.startNew()
+    openDesk()
   }
 
   const resultOpen = round.over && showResult
@@ -63,19 +67,17 @@ function TradingGame({ round }: { round: RoundControls }) {
       {/* "inert" stops clicks and the keyboard reaching the desk behind the result. */}
       <div className={resultOpen ? 'behind' : undefined} inert={resultOpen}>
         <FrontPage
-          waitingAt={round.underWay ? round.game.market.tick : null}
+          waiting={round.underWay}
           saveWasBroken={round.saveWasBroken}
-          onContinue={() => start(round.resume)}
-          onPractice={() => start(round.practise)}
-          onChallenge={() => start(round.challenge)}
+          onContinue={openDesk}
+          onStart={startNew}
         />
         <Desk round={round} onReadResult={() => setShowResult(true)} />
       </div>
       {resultOpen && (
         <ResultPage
           game={round.game}
-          onPractice={() => start(round.practise)}
-          onChallenge={() => start(round.challenge)}
+          onStart={startNew}
           onClose={() => setShowResult(false)}
         />
       )}
