@@ -5,14 +5,13 @@
 // and then lives through the days that come after it.
 
 import { stocks } from '../data/stocks.ts'
-import { dateOfDay } from './calendar.ts'
-import { DAYS_PER_QUARTER } from './shareMarket.ts'
-import { simpleHistory } from './simpleHistory.ts'
+import { DAYS_PER_QUARTER, dateOfDay } from './calendar.ts'
+import { announcedPayments } from './dividends.ts'
 import { createWorld, HISTORY, isResultsDay, nextDay, openResults, type World } from './world.ts'
 
 // The game a new visitor starts with. It is ordinary on purpose: every share's year is well
 // inside what real ones have had. Every round after that gets a new game of its own.
-export const FIRST_GAME = 338
+export const FIRST_GAME = 5948
 
 // Days are counted from 30 June 2023. Every history reaches at least this one: 31 March 2026.
 export const FIRST_START = (HISTORY - 1) * DAYS_PER_QUARTER
@@ -52,22 +51,17 @@ export function worldOn(game: number, day: number): World {
 export const isResultsEvening = (day: number) => day % DAYS_PER_QUARTER === 0
 
 // Every company's closing price on each day, up to the one given.
-let newestCloses: { game: number; day: number; closes: Record<string, number[]> } | null = null
-export function closesUpTo(game: number, day: number): Record<string, number[]> {
-  if (newestCloses?.game === game && newestCloses.day === day) return newestCloses.closes
-  const { shares, index } = worldOn(game, day).market
-  const closes = Object.fromEntries(stocks.map((stock) => {
-    const { symbol, price } = stock
-    // Companies with accounts have a history of their own.
-    if (price === null) return [symbol, shares.find((share) => share.symbol === symbol)!.prices]
-    return [symbol, simpleHistory(stock, game, index, FIRST_START, price)]
-  }))
-  newestCloses = { game, day, closes }
-  return closes
-}
+export const closesUpTo = (game: number, day: number): Record<string, number[]> =>
+  Object.fromEntries(worldOn(game, day).market.shares.map(({ symbol, prices }) => [symbol, prices]))
 
 // Every company's price at the end of a day.
 export function pricesOn(game: number, day: number): Record<string, number> {
   const closes = closesUpTo(game, day)
   return Object.fromEntries(stocks.map(({ symbol }) => [symbol, closes[symbol][day]]))
+}
+
+// The dividends paid on a day: symbol -> rupees for each share.
+export function dividendsOn(game: number, day: number): Record<string, number> {
+  return Object.fromEntries(worldOn(game, day).now.companies.flatMap((company) =>
+    announcedPayments(company).filter((payment) => payment.day === day).map(({ rupees }) => [company.symbol, rupees])))
 }

@@ -28,7 +28,7 @@ test('events and news never come from the future', () => {
       const news = pastNews(world, symbol, 12)
       assert.ok(news.length >= 8 && news.length <= 12) // calm games have fewer stories
       for (const item of [...news, ...pastEvents(world, symbol)]) assert.ok(item.day <= today)
-      for (const event of comingEvents(world)) assert.ok(event.day > today)
+      for (const event of comingEvents(world, symbol)) assert.ok(event.day > today)
       news.forEach((story, i) => assert.ok(i === 0 || story.day <= news[i - 1].day, 'newest first'))
     }
   }
@@ -44,9 +44,9 @@ test('the trading desk’s news is in order, and a later day never changes older
       assert.ok(story.day <= FIRST_START + 124)
       assert.ok(i === 0 || story.day <= late[i - 1].day, 'newest first')
       // Only that evening's results and rate changes are still waiting for a reaction.
-      if (story.reaction === null) assert.equal(story.day, FIRST_START + 124)
+      if (story.reaction === null && !story.isDividend) assert.equal(story.day, FIRST_START + 124)
     })
     const results = late.filter((story) => story.isResult && story.day > FIRST_START)
-    assert.equal(results.length, 8) // four companies, two quarters
+    assert.equal(results.length, 16) // eight companies, two quarters
   }
 })

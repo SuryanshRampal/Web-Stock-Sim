@@ -155,7 +155,7 @@ test('a round with too little invested is not graded', () => {
 
 // Makes a finished-looking round with chosen results, to test the grading alone.
 function grade(you: number[], hold: number[], investedTicks = 62) {
-  return getReport({ ...startGame(1), record: { you, hold, investedTicks } }).verdict
+  return getReport({ ...startGame(1), record: { you, hold, holdDividends: 0, investedTicks } }).verdict
 }
 
 test('a round has two goals: a better return, and a smaller fall on the way', () => {

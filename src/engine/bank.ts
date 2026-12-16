@@ -4,8 +4,9 @@
 
 import { bankProfiles, type BankProfile } from '../data/banks.ts'
 import {
-  dividendDue, getYears, openAccounts, ratios, runQuarter, type Accounts, type Assumptions,
+  getYears, openAccounts, ratios, runQuarter, type Accounts, type Assumptions,
 } from './bankAccounts.ts'
+import { dividendDue } from './dividends.ts'
 import type { Economy, EconomyQuarter } from './economy.ts'
 import { makeOwners, moveOwners, type Owners } from './owners.ts'
 import { nextRandom, pickWeighted, randomBetween, randomWhole, wobble, type RandomSource } from './random.ts'

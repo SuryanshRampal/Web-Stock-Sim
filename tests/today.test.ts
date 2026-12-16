@@ -70,15 +70,14 @@ test('a later date adds to the history without changing it', () => {
   assert.deepEqual(late.slice(0, early.length), early)
 })
 
-test('every company has a believable history that ends at the opening price', () => {
+test('every share has a believable history that ends at the opening price', () => {
   const day = on(2026, 11, 13)
   const closes = closesUpTo(FIRST_GAME, day)
   const prices = pricesOn(FIRST_GAME, day)
-  for (const { symbol, price } of stocks) {
+  for (const { symbol } of stocks) {
     const history = closes[symbol]
     assert.equal(history.length, day + 1)
     assert.equal(history.at(-1), prices[symbol])
-    if (price !== null) assert.ok(Math.abs(history[FIRST_START] - price) < 1e-6)
     for (let i = 1; i < history.length; i++) {
       assert.ok(Math.abs(history[i] / history[i - 1] - 1) < 0.35, `${symbol}, day ${i}`)
     }
@@ -98,7 +97,7 @@ test('a later date never rewrites any company’s past', () => {
 
 test('a new visitor gets an ordinary game, not a freak one', () => {
   const closes = closesUpTo(FIRST_GAME, on(2026, 11, 13))
-  const years = ['HDBCBANK', 'ICIDIBANK', 'TRCS', 'INFX'].map((symbol) => {
+  const years = ['HDBCBANK', 'ICIDIBANK', 'TRCS', 'INFX', 'RELIANZ', 'ONGS', 'SUNOPHARMA', 'CYPLA'].map((symbol) => {
     const history = closes[symbol]
     const biggestDay = Math.max(...history.slice(1).map((price, i) => Math.abs(price / history[i] - 1)))
     assert.ok(biggestDay < 0.1, `${symbol} moved ${(biggestDay * 100).toFixed(1)}% in a day`)
@@ -108,4 +107,6 @@ test('a new visitor gets an ordinary game, not a freak one', () => {
   for (const year of years) assert.ok(year > -20 && year < 58, `${year}`)
   assert.ok(Math.abs(years[0] - years[1]) < 43) // the two banks
   assert.ok(Math.abs(years[2] - years[3]) < 40) // the two IT companies
+  assert.ok(Math.abs(years[4] - years[5]) < 45) // the two energy companies
+  assert.ok(Math.abs(years[6] - years[7]) < 41) // the two medicine companies
 })

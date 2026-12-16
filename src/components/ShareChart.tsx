@@ -3,7 +3,7 @@
 
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { dateOfDay } from '../engine/calendar.ts'
-import { DAYS_PER_QUARTER, DAYS_PER_YEAR } from '../engine/shareMarket.ts'
+import { DAYS_PER_QUARTER, DAYS_PER_YEAR } from '../engine/calendar.ts'
 import { Change } from './Change.tsx'
 import './ShareChart.css'
 
@@ -22,12 +22,11 @@ const rupees = (price: number) => `₹${price.toLocaleString('en-IN', { minimumF
 interface Props {
   name: string
   closes: number[] // the closing price on every trading day
-  hasResults?: boolean // marks the days when results came out
   // The chart of the round so far, and its change in percent. It is shown first.
   round?: { chart: ReactNode; change: number }
 }
 
-export function ShareChart({ name, closes, hasResults = true, round }: Props) {
+export function ShareChart({ name, closes, round }: Props) {
   const [range, setRange] = useState(ranges[2])
   const [showRound, setShowRound] = useState(round !== undefined)
   const [pointed, setPointed] = useState<number | null>(null) // the day being read, counted from the left
@@ -91,7 +90,7 @@ export function ShareChart({ name, closes, hasResults = true, round }: Props) {
             {price.toLocaleString('en-IN')}
           </span>
         ))}
-        {hasResults && resultsDays.map((i) => (
+        {resultsDays.map((i) => (
           <span key={i} className="share-chart-results" style={{ left: `${toX(i)}%` }} />
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -106,7 +105,7 @@ export function ShareChart({ name, closes, hasResults = true, round }: Props) {
           <span key={i}>{writeDate.format(dateOfDay(first + i))}</span>
         ))}
       </div>
-      {hasResults && <p className="share-chart-key">Dotted lines mark the days when results came out.</p>}
+      <p className="share-chart-key">Dotted lines mark the days when results came out.</p>
     </>
   )
 

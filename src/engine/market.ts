@@ -3,8 +3,8 @@
 // Nothing is made up here. today.ts already knows every day of every game, so a round only
 // remembers which game it is in, the day it started, and how many days have passed.
 
-import { DAYS_PER_QUARTER } from './shareMarket.ts'
-import { FIRST_START, isResultsEvening, pricesOn } from './today.ts'
+import { DAYS_PER_QUARTER } from './calendar.ts'
+import { dividendsOn, FIRST_START, isResultsEvening, pricesOn } from './today.ts'
 
 export const ROUND_LENGTH = DAYS_PER_QUARTER * 2 // trading days, which is about six months
 
@@ -13,12 +13,13 @@ export interface Market {
   opening: { day: number; prices: Record<string, number> } // the last day before the round
   tick: number // trading days since then
   prices: Record<string, number> // symbol -> the price at the end of today
+  dividends: Record<string, number> // symbol -> rupees paid today for each share. Most days it is empty.
 }
 
 // Rounds on the website start today. The tests start from the same day every time.
 export function createMarket(game: number, start = FIRST_START): Market {
   const prices = pricesOn(game, start)
-  return { game, opening: { day: start, prices }, tick: 0, prices }
+  return { game, opening: { day: start, prices }, tick: 0, prices, dividends: {} }
 }
 
 export const getDay = (market: Market) => market.opening.day + market.tick
@@ -33,5 +34,5 @@ export const isShutForResults = (market: Market) => isResultsEvening(getDay(mark
 export function tickMarket(market: Market): Market {
   if (isRoundOver(market)) return market
   const next = { ...market, tick: market.tick + 1 }
-  return { ...next, prices: pricesOn(next.game, getDay(next)) }
+  return { ...next, prices: pricesOn(next.game, getDay(next)), dividends: dividendsOn(next.game, getDay(next)) }
 }

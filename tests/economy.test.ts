@@ -15,7 +15,7 @@ const YEAR = 4
 
 // Compares the same economy with and without a surprise, over many different seeds.
 // Returns how much the surprise changed things on average, one entry per quarter.
-function effectOf(surprise: Surprise, part: Exclude<keyof EconomyQuarter, 'surprise'>): number[] {
+function effectOf(surprise: Surprise, part: Exclude<keyof EconomyQuarter, 'surprise' | 'medicineNews'>): number[] {
   const RUNS = 1000
   const effect = Array<number>(YEAR).fill(0)
   for (let seed = 0; seed < RUNS; seed++) {

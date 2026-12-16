@@ -2,10 +2,9 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { events } from '../src/data/events.ts'
 import { stocks } from '../src/data/stocks.ts'
 import { createMarket, getDay, isRoundOver, isShutForResults, ROUND_LENGTH, tickMarket, type Market } from '../src/engine/market.ts'
-import { simpleNews } from '../src/engine/simpleHistory.ts'
+import { companyProfiles } from '../src/engine/company.ts'
 import { closesUpTo, FIRST_START, worldOn } from '../src/engine/today.ts'
 
 function playRound(market: Market): Market {
@@ -13,17 +12,9 @@ function playRound(market: Market): Market {
   return market
 }
 
-test('every news event has a real target, and company news stays mild', () => {
-  const withAccounts = stocks.filter((stock) => stock.price === null).map((stock) => stock.symbol)
-  for (const event of events) {
-    if (event.type === 'sector') {
-      assert.ok(stocks.some((stock) => stock.sector === event.sector))
-      continue
-    }
-    assert.ok(stocks.some((stock) => stock.symbol === event.symbol))
-    assert.ok(!withAccounts.includes(event.symbol), 'its news comes from its accounts')
-    assert.ok(Math.abs(event.impactPercent) <= 4)
-  }
+test('the desk and the share market know the same companies by the same names', () => {
+  const names = (list: { symbol: string; name: string }[]) => list.map(({ symbol, name }) => `${symbol} ${name}`).sort()
+  assert.deepEqual(names(stocks), names(companyProfiles))
 })
 
 test('the same game always gives the same round, and another game a different one', () => {
@@ -70,24 +61,4 @@ test('looking at days out of order gives the same prices', () => {
   for (const { symbol } of stocks) {
     early[symbol].forEach((price, i) => assert.ok(Math.abs(price - late[symbol][i]) < 1e-6))
   }
-})
-
-test('everyday news moves the share it is about, and later days never change it', () => {
-  let ups = 0
-  let total = 0
-  for (let game = 0; game < 60; game++) {
-    const day = FIRST_START + ROUND_LENGTH
-    const closes = closesUpTo(game, day)
-    const { index } = worldOn(game, day).market
-    const news = simpleNews(game, day)
-    assert.deepEqual(simpleNews(game, day - 100), news.filter((story) => story.day <= day - 100))
-    for (const { day: date, event } of news) {
-      if (event.type !== 'company') continue
-      const own = closes[event.symbol][date] / closes[event.symbol][date - 1] - index[date] / index[date - 1]
-      total++
-      if (own > 0 === event.impactPercent > 0) ups++
-    }
-  }
-  // Ordinary ups and downs can hide a mild story, but not often.
-  assert.ok(total > 200 && ups / total > 0.9, `${ups} of ${total}`)
 })

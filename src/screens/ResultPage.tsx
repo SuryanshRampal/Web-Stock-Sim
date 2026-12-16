@@ -72,6 +72,7 @@ export function ResultPage({ game, onStart, onClose }: Props) {
             <Row label="Its biggest fall" value={formatPercent(holdFall)} />
             <Row label="Half invested or more" value={`${report.investedTicks} of ${ROUND_LENGTH} days`} />
             <Row label={`Fees on ${report.trades} ${report.trades === 1 ? 'trade' : 'trades'}`} value={formatRupees(report.feesPaid)} />
+            <Row label="Dividends received" value={formatRupees(report.dividends)} />
           </dl>
           <div className="card-buttons">
             <button onClick={onStart}>Start a new round</button>

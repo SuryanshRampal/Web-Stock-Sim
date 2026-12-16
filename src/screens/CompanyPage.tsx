@@ -6,11 +6,11 @@ import { Change } from '../components/Change.tsx'
 import { ReportReader } from '../components/ReportReader.tsx'
 import { ShareChart } from '../components/ShareChart.tsx'
 import { looks } from '../data/looks.ts'
-import { dateOfDay } from '../engine/calendar.ts'
+import { DAYS_PER_QUARTER, dateOfDay } from '../engine/calendar.ts'
 import { comingEvents, pastEvents, pastNews, type CompanyEvent } from '../engine/companyNews.ts'
 import type { Company, Kind } from '../engine/company.ts'
 import type { Owners } from '../engine/owners.ts'
-import { DAYS_PER_QUARTER, type Share } from '../engine/shareMarket.ts'
+import type { Share } from '../engine/shareMarket.ts'
 import { otherCompanies, shareRatios, type ShareRatios } from '../engine/shareRatios.ts'
 import { getDay } from '../engine/market.ts'
 import { isWeekend, worldOn } from '../engine/today.ts'
@@ -106,7 +106,7 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
             <Results company={company} share={share} />
             <Files company={company} open={open} />
           </div>
-          <OwnersList owners={company.owners} />
+          <OwnersList company={company} />
         </section>
 
         <section id="events" aria-labelledby="events-title">
@@ -114,7 +114,7 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
             Events
           </h2>
           <div className="company-halves">
-            <EventTable title="Coming up" events={comingEvents(world)} />
+            <EventTable title="Coming up" events={comingEvents(world, symbol)} />
             <EventTable title="Already happened" events={pastEvents(world, symbol)} open={open} />
           </div>
         </section>
@@ -174,7 +174,7 @@ const nameOf = (quarter: number) => quarterName(quarter).replace('-', ' ')
 // ---------- Under the chart ----------
 
 function Facts({ facts }: { facts: ShareRatios }) {
-  const { low, high, price, marketValue, beta } = facts
+  const { low, high, price, marketValue, beta, oil } = facts
   return (
     <dl className="company-facts">
       <div>
@@ -201,6 +201,16 @@ function Facts({ facts }: { facts: ShareRatios }) {
           When the whole market moved 1% in a day, this share moved about {beta.toFixed(1)}% on average.
         </dd>
       </div>
+      {oil && (
+        <div>
+          <dt>World oil price</dt>
+          <dd>${oil.price.toFixed(2)} a barrel</dd>
+          <dd className="company-note">
+            That is {Math.abs(oil.change).toFixed(0)}% {oil.change < 0 ? 'lower' : 'higher'} than a year ago.{' '}
+            {oil.kind === 'oil' ? 'The company sells its oil at about this price.' : 'The company buys oil and turns it into fuel and plastics.'}
+          </dd>
+        </div>
+      )}
     </dl>
   )
 }
@@ -250,11 +260,81 @@ interface Ratio {
 const times = (value: number) => value.toFixed(1)
 const percent = (value: number) => `${value.toFixed(2)}%`
 
-// What to call the companies it is compared with.
-const otherNames: Record<Kind, string> = { bank: 'Other banks', it: 'Other IT companies' }
-const otherWords: Record<Kind, string> = { bank: 'simulated banks', it: 'simulated IT companies' }
+// What each kind of news moved.
+const whatMoved = { company: 'Its share price', sector: 'Medicine shares', market: 'The whole market' }
 
-function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<typeof otherCompanies> }) {
+// What to call the companies it is compared with.
+const otherNames: Record<Kind, string> = {
+  bank: 'Other banks', it: 'Other IT companies', group: 'Other big groups', oil: 'Other oil producers',
+  pharma: 'Other medicine companies',
+}
+const otherWords: Record<Kind, string> = {
+  bank: 'simulated banks', it: 'simulated IT companies', group: 'simulated big groups', oil: 'simulated oil producers',
+  pharma: 'simulated medicine companies',
+}
+
+type Others = ReturnType<typeof otherCompanies>
+
+// The two ratios that matter most for this kind of company.
+function ratiosOfKind(strengths: ShareRatios['strengths'], others: Others): Ratio[] {
+  const margin = (meaning: string): Ratio => (
+    { name: 'Operating margin', value: percent(strengths.margin), others: percent(others.margin), meaning }
+  )
+  switch (strengths.kind) {
+    case 'bank': return [
+      {
+        name: 'Lending margin (NIM)',
+        value: percent(strengths.margin),
+        others: percent(others.margin),
+        meaning: `After paying savers, it kept ₹${rupees(strengths.margin)} of interest on every ₹100 it lent or invested.`,
+      },
+      {
+        name: 'Bad loans (gross NPA)',
+        value: percent(strengths.badLoans),
+        others: percent(others.badLoans),
+        meaning: `Of every ₹100 it has lent, ₹${rupees(strengths.badLoans)} is officially counted as bad.`,
+      },
+    ]
+    case 'it': return [
+      margin(`After paying its staff and running costs, it kept ₹${rupees(strengths.margin)} of every ₹100 clients paid.`),
+      {
+        name: 'Revenue growth, in dollars',
+        value: percent(strengths.growth),
+        others: percent(others.growth),
+        meaning: `It did ${percent(Math.abs(strengths.growth))} ${strengths.growth < 0 ? 'less' : 'more'} work for clients than in the year before. Most of them pay in dollars.`,
+      },
+    ]
+    case 'group': return [
+      margin(`It kept ₹${rupees(strengths.margin)} of every ₹100 of sales. Fuel and shops sell a lot but keep little of it, and phones keep much more.`),
+      {
+        name: 'Debt to equity',
+        value: percent(strengths.debtToEquity),
+        others: percent(others.debtToEquity),
+        meaning: `It has borrowed ₹${rupees(strengths.debtToEquity)} for every ₹100 of its own money.`,
+      },
+    ]
+    case 'oil': return [
+      margin(`It kept ₹${rupees(strengths.margin)} of every ₹100 of sales. When oil gets cheaper, this falls quickly.`),
+      {
+        name: 'Years of oil left',
+        value: times(strengths.yearsLeft),
+        others: times(others.yearsLeft),
+        meaning: `The oil and gas it has already found would last ${times(strengths.yearsLeft)} years at this pace. It has to keep finding more.`,
+      },
+    ]
+    case 'pharma': return [
+      margin(`It kept ₹${rupees(strengths.margin)} of every ₹100 of medicine it sold. Spending less on research lifts this now, and can hurt it later.`),
+      {
+        name: 'Spent on research',
+        value: percent(strengths.research),
+        others: percent(others.research),
+        meaning: `Of every ₹100 of sales, it spent ₹${rupees(strengths.research)} on finding and testing new medicines.`,
+      },
+    ]
+  }
+}
+
+function Ratios({ facts, others }: { facts: ShareRatios; others: Others }) {
   const { strengths } = facts
   const othersName = otherNames[strengths.kind]
   const pay: Ratio[] = [
@@ -288,33 +368,7 @@ function Ratios({ facts, others }: { facts: ShareRatios; others: ReturnType<type
       others: percent(others.returnOnEquity),
       meaning: `It made ₹${rupees(facts.returnOnEquity)} of profit in the last year on every ₹100 of its own money.`,
     },
-    ...(strengths.kind === 'bank' ? [
-      {
-        name: 'Lending margin (NIM)',
-        value: percent(strengths.margin),
-        others: percent(others.margin),
-        meaning: `After paying savers, it kept ₹${rupees(strengths.margin)} of interest on every ₹100 it lent or invested.`,
-      },
-      {
-        name: 'Bad loans (gross NPA)',
-        value: percent(strengths.badLoans),
-        others: percent(others.badLoans),
-        meaning: `Of every ₹100 it has lent, ₹${rupees(strengths.badLoans)} is officially counted as bad.`,
-      },
-    ] : [
-      {
-        name: 'Operating margin',
-        value: percent(strengths.margin),
-        others: percent(others.margin),
-        meaning: `After paying its staff and running costs, it kept ₹${rupees(strengths.margin)} of every ₹100 clients paid.`,
-      },
-      {
-        name: 'Revenue growth, in dollars',
-        value: percent(strengths.growth),
-        others: percent(others.growth),
-        meaning: `It did ${percent(Math.abs(strengths.growth))} ${strengths.growth < 0 ? 'less' : 'more'} work for clients than in the year before. Most of them pay in dollars.`,
-      },
-    ]),
+    ...ratiosOfKind(strengths, others),
   ]
   return (
     <div className="company-ratios">
@@ -409,13 +463,15 @@ function Results({ company, share }: { company: Company; share: Share }) {
 // ---------- Owners ----------
 
 const ownerNames: [keyof Owners, string][] = [
-  ['promoters', 'Promoters (the founding group)'],
+  ['promoters', 'Promoters'],
   ['foreign', 'Foreign investors'],
   ['indianFunds', 'Indian mutual funds and insurers'],
   ['public', 'The public and others'],
 ]
 
-function OwnersList({ owners }: { owners: Owners[] }) {
+function OwnersList({ company }: { company: Company }) {
+  const { owners, kind } = company
+  const promoters = kind === 'oil' ? ' (the government)' : ' (the founding group)'
   const now = owners.at(-1)!
   const yearAgo = owners.at(-5)!
   return (
@@ -424,7 +480,10 @@ function OwnersList({ owners }: { owners: Owners[] }) {
       <dl>
         {ownerNames.map(([key, name]) => (
           <div key={key}>
-            <dt>{name}</dt>
+            <dt>
+              {name}
+              {key === 'promoters' && promoters}
+            </dt>
             <dd>
               {now[key].toFixed(1)}%
               <span className="company-bar-line">
@@ -441,6 +500,7 @@ function OwnersList({ owners }: { owners: Owners[] }) {
 
 // ---------- Events ----------
 
+// Only events that have already happened come with a way to open their reports.
 function EventTable({ title, events, open }: { title: string; events: CompanyEvent[]; open?: OpenFile }) {
   return (
     <div>
@@ -462,7 +522,7 @@ function EventName({ event, open }: { event: CompanyEvent; open?: OpenFile }) {
   if (event.type === 'dividend') {
     return (
       <span>
-        Dividend of ₹{rupees(event.rupees)} a share paid, for {annualName(event.year)}
+        Dividend of ₹{rupees(event.rupees)} a share {open ? 'paid' : 'to be paid'}, for {annualName(event.year)}
       </span>
     )
   }
@@ -488,7 +548,7 @@ function News({ world, symbol }: { world: World; symbol: string }) {
           <p>{headline}</p>
           {reaction !== null && (
             <span className="company-note">
-              {about === 'company' ? 'Its share price' : 'The whole market'} then moved <Change percent={reaction} />
+              {whatMoved[about]} then moved <Change percent={reaction} />
             </span>
           )}
         </li>

@@ -10,7 +10,7 @@ import { ROUND_LENGTH } from './market.ts'
 import { FIRST_START, lastClosedDay } from './today.ts'
 
 // Raise this whenever the shape of a save changes.
-const VERSION = 4
+const VERSION = 7
 
 // The text is scrambled so that a glance at the browser's storage doesn't give away the
 // game number. It is not real protection: anyone determined can undo it.

@@ -17,14 +17,21 @@ export type Surprise =
   | 'poor monsoon'
   | 'good monsoon'
 
+// News about selling Indian medicines in the US. It matters to medicine companies, and to
+// hardly anyone else.
+export type MedicineNews = 'tax on medicines' | 'stricter inspections' | 'easier approvals'
+
 export interface EconomyQuarter {
   growth: number // how much bigger the economy is than a year ago, in percent
   inflation: number // how much prices have risen in a year, in percent
   interestRate: number // the Reserve Bank's main rate (the repo rate), in percent
   oil: number // dollars per barrel
+  oilOutlook: number // what investors expect oil to cost in the years ahead
   rupee: number // rupees needed to buy one dollar, so a higher number is a weaker rupee
   worldGrowth: number // how fast rich countries are growing, in percent. Indian IT companies' clients are there.
   surprise: Surprise | null // what hit the economy this quarter, if anything
+  medicinePrices: number // how fast US prices of copied medicines are changing, next to a usual year, in percent
+  medicineNews: MedicineNews | null
 }
 
 export interface Economy extends RandomSource {
@@ -57,6 +64,11 @@ const surprises: Record<Surprise, { oil?: number; growth?: number; inflation?: n
 }
 const surpriseNames = Object.keys(surprises) as Surprise[]
 
+// How much each kind of medicine news changes US prices, in percent a year.
+const MEDICINE_NEWS_CHANCE = 0.16
+const medicineNews: Record<MedicineNews, number> = { 'tax on medicines': -8, 'stricter inspections': -5, 'easier approvals': 6 }
+const medicineNewsNames = Object.keys(medicineNews) as MedicineNews[]
+
 // Makes an economy with some history behind it.
 export function createEconomy(seed: number, quartersOfHistory: number): Economy {
   const random: RandomSource = { randomState: seed }
@@ -65,9 +77,12 @@ export function createEconomy(seed: number, quartersOfHistory: number): Economy 
     inflation: randomBetween(random, 3.5, 5.5),
     interestRate: Math.round(randomBetween(random, 5, 6.5) * 4) / 4,
     oil: randomBetween(random, 65, 90),
+    oilOutlook: NORMAL_OIL,
     rupee: randomBetween(random, 77, 83),
     worldGrowth: randomBetween(random, 1.5, 2.5),
     surprise: null,
+    medicinePrices: 0,
+    medicineNews: null,
   }
   let economy: Economy = { quarters: [first], current: null, randomState: random.randomState }
 
@@ -98,9 +113,16 @@ export function addQuarter(economy: Economy, forced?: Surprise): Economy {
     current ? (surprises[current.name][part] ?? 0) * current.strength : 0
 
   // 2. Oil: drifts back to normal, plus everyday ups and downs.
-  const oilChange =
-    ((NORMAL_OIL - last.oil) / NORMAL_OIL) * 20 + push('oil') + wobble(random, 6)
+  const wobbleInOil = wobble(random, 6)
+  const oilChange = ((NORMAL_OIL - last.oil) / NORMAL_OIL) * 20 + push('oil') + wobbleInOil
   const oil = last.oil * (1 + oilChange / 100)
+
+  // Everyone knows that oil drifts back to normal, and that an old surprise fades slowly. So
+  // only something new changes what investors expect. A new surprise counts for a bit more
+  // than its first push, because part of it is still to come.
+  const news = wobbleInOil + (isNew ? push('oil') * 1.2 : 0)
+  const outlook = Math.log(last.oilOutlook / NORMAL_OIL) * 0.97 + Math.log(1 + news / 100)
+  const oilOutlook = NORMAL_OIL * Math.exp(outlook)
 
   // 3. Growth: high interest rates slow it, but only after about half a year.
   //    What matters is the rate after taking off inflation.
@@ -135,12 +157,23 @@ export function addQuarter(economy: Economy, forced?: Surprise): Economy {
   const worldGrowth =
     last.worldGrowth + (NORMAL_WORLD_GROWTH - last.worldGrowth) * 0.3 + push('world') + wobble(random, 0.3)
 
-  // 8. The surprise fades, and is forgotten once it is too weak to matter.
+  // 8. Medicines in the US. They have random numbers of their own, because the rest of the
+  //    economy doesn't notice them. After big news, things stay quiet for a while.
+  const medicine: RandomSource = { randomState: economy.randomState ^ 0x5f3a91c7 }
+  const isQuiet = economy.quarters.slice(-3).every((quarter) => quarter.medicineNews === null)
+  const isMedicineNews = nextRandom(medicine) < MEDICINE_NEWS_CHANCE && isQuiet
+  const newsType = medicineNewsNames[Math.floor(nextRandom(medicine) * medicineNewsNames.length)]
+  const medicinePrices = last.medicinePrices * 0.72 + wobble(medicine, 0.9) + (isMedicineNews ? medicineNews[newsType] * randomBetween(medicine, 0.7, 1.3) : 0)
+
+  // 9. The surprise fades, and is forgotten once it is too weak to matter.
   const strength = current ? current.strength * FADE : 0
   return {
     quarters: [
       ...economy.quarters,
-      { growth, inflation, interestRate, oil, rupee, worldGrowth, surprise: isNew ? current!.name : null },
+      {
+        growth, inflation, interestRate, oil, oilOutlook, rupee, worldGrowth, surprise: isNew ? current!.name : null,
+        medicinePrices, medicineNews: isMedicineNews ? newsType : null,
+      },
     ],
     current: current && strength > 0.1 ? { name: current.name, strength } : null,
     randomState: random.randomState,

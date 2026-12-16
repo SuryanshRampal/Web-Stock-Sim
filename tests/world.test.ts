@@ -7,7 +7,8 @@ import type { Bank } from '../src/engine/bank.ts'
 import { getYears } from '../src/engine/bankAccounts.ts'
 import { createCompanies, realWorth } from '../src/engine/company.ts'
 import { createEconomy } from '../src/engine/economy.ts'
-import { addDay, DAYS_PER_QUARTER, measureBeta, publishResults } from '../src/engine/shareMarket.ts'
+import { DAYS_PER_QUARTER } from '../src/engine/calendar.ts'
+import { addDay, measureBeta, publishResults } from '../src/engine/shareMarket.ts'
 import { createWorld, HISTORY, isResultsDay, nextDay, openResults, type World } from '../src/engine/world.ts'
 
 const START = (HISTORY - 1) * DAYS_PER_QUARTER // the last day before the game starts

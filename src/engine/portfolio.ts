@@ -19,10 +19,19 @@ export interface Trade {
   fee: number
 }
 
+// Money a company paid the user for owning its shares.
+export interface Dividend {
+  tick: number
+  symbol: string
+  quantity: number // shares owned at the time
+  rupees: number // for each share
+}
+
 export interface Portfolio {
   cash: number
   holdings: Record<string, Holding> // symbol -> shares owned
   trades: Trade[] // oldest first
+  dividends: Dividend[] // oldest first
 }
 
 // What the user is asking for. The fee is worked out here, not by the caller.
@@ -34,7 +43,7 @@ export type TradeResult =
   | { ok: false; message: string }
 
 export function createPortfolio(): Portfolio {
-  return { cash: STARTING_CASH, holdings: {}, trades: [] }
+  return { cash: STARTING_CASH, holdings: {}, trades: [], dividends: [] }
 }
 
 export function getFee(quantity: number, price: number): number {
@@ -66,6 +75,7 @@ function buy(portfolio: Portfolio, order: Order): TradeResult {
   return {
     ok: true,
     portfolio: {
+      ...portfolio,
       cash: portfolio.cash - cost,
       holdings: { ...portfolio.holdings, [symbol]: { quantity: newQuantity, averagePrice } },
       trades: [...portfolio.trades, { ...order, fee }],
@@ -88,12 +98,28 @@ function sell(portfolio: Portfolio, order: Order): TradeResult {
   return {
     ok: true,
     portfolio: {
+      ...portfolio,
       cash: portfolio.cash + quantity * price - fee,
       holdings,
       trades: [...portfolio.trades, { ...order, fee }],
     },
   }
 }
+
+// Adds today's dividends to the cash. "paid" is symbol -> rupees for each share.
+export function receiveDividends(portfolio: Portfolio, tick: number, paid: Record<string, number>): Portfolio {
+  const received = Object.entries(paid)
+    .filter(([symbol]) => portfolio.holdings[symbol])
+    .map(([symbol, rupees]): Dividend => ({ tick, symbol, quantity: portfolio.holdings[symbol].quantity, rupees }))
+  if (received.length === 0) return portfolio
+  return { ...portfolio, cash: portfolio.cash + addUp(received), dividends: [...portfolio.dividends, ...received] }
+}
+
+const addUp = (dividends: Dividend[]) => dividends.reduce((total, { quantity, rupees }) => total + quantity * rupees, 0)
+
+// The dividends received in the round so far, from one company or from all of them.
+export const getDividends = ({ dividends }: Portfolio, symbol?: string) =>
+  addUp(dividends.filter((dividend) => symbol === undefined || dividend.symbol === symbol))
 
 function fail(message: string): TradeResult {
   return { ok: false, message }

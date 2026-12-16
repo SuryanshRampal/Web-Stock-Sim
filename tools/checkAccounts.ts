@@ -2,10 +2,14 @@
 
 import { getYears, type Accounts, type BankState, type Quarter } from '../src/engine/bankAccounts.ts'
 import type { Company } from '../src/engine/company.ts'
+import { getIndustryYears, sum, type IndustryAccounts, type IndustryQuarter, type IndustryState } from '../src/engine/industryAccounts.ts'
 import { getItYears, type ItAccounts, type ItQuarter, type ItState } from '../src/engine/itAccounts.ts'
 
-export const findProblems = (company: Company) =>
-  company.kind === 'bank' ? findBankProblems(company) : findItProblems(company)
+export function findProblems(company: Company): string[] {
+  if (company.kind === 'bank') return findBankProblems(company)
+  if (company.kind === 'it') return findItProblems(company)
+  return findIndustryProblems(company)
+}
 
 export function findBankProblems(accounts: Accounts): string[] {
   const { name: bankName, opening, quarters } = accounts
@@ -67,5 +71,36 @@ export function findItProblems(accounts: ItAccounts): string[] {
 
   quarters.forEach((quarter, i) => check(`quarter ${i + 1}`, quarter, i === 0 ? opening : quarters[i - 1]))
   getItYears(accounts).forEach((year, i) => check(`year ${i + 1}`, year, year.before))
+  return problems
+}
+
+export function findIndustryProblems(accounts: IndustryAccounts): string[] {
+  const { name: companyName, opening, quarters } = accounts
+  const problems: string[] = []
+  const same = (what: string, a: number, b: number) => {
+    if (a !== b) problems.push(`${companyName}, ${what}: ${a} is not ${b}`)
+  }
+
+  const check = (label: string, p: IndustryQuarter, before: IndustryState) => {
+    const s = p.sheet
+    same(`${label} balance sheet`, s.equity + s.debt + s.suppliers + s.otherLiabilities,
+      s.cash + s.investments + s.customers + s.stock + s.plant + s.projects + s.otherAssets)
+    same(`${label} profit`,
+      sum(p.income) - sum(p.costs) - p.lost - p.depreciation - p.interest + p.savingsIncome + p.oneOff - p.tax, p.profit)
+    same(`${label} equity`, before.sheet.equity + p.profit - p.dividendPaid, s.equity)
+    same(`${label} equipment`, before.sheet.plant + p.finished - p.depreciation, s.plant)
+    same(`${label} projects`, before.sheet.projects + p.spending + p.interestToProjects - p.finished - p.lost, s.projects)
+    same(`${label} cash flow`, p.cashStart + Object.values(p.cash).reduce((total, value) => total + value, 0), p.cashEnd)
+    const { reserves: _, ...held } = s
+    for (const [name, value] of Object.entries({ ...held, ...p.income })) {
+      if (!Number.isInteger(value) || value <= 0) problems.push(`${companyName}, ${label} ${name} looks wrong: ${value}`)
+    }
+    for (const [name, value] of Object.entries({ ...p.costs, lost: p.lost, finished: p.finished })) {
+      if (!Number.isInteger(value) || value < 0) problems.push(`${companyName}, ${label} ${name} looks wrong: ${value}`)
+    }
+  }
+
+  quarters.forEach((quarter, i) => check(`quarter ${i + 1}`, quarter, i === 0 ? opening : quarters[i - 1]))
+  getIndustryYears(accounts).forEach((year, i) => check(`year ${i + 1}`, year, year.before))
   return problems
 }

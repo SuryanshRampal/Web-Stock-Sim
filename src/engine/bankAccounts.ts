@@ -166,11 +166,6 @@ export function openAccounts(o: {
   }
 }
 
-// Dividends are paid once a year, in the second quarter. Returns crores.
-export function dividendDue(accounts: Pick<Accounts, 'shares' | 'dividends'>, index: number): number {
-  return index % 4 === 1 ? round(accounts.dividends[Math.floor(index / 4)] * accounts.shares) : 0
-}
-
 // Every full year so far, oldest first.
 export function getYears({ opening, quarters }: Accounts): Year[] {
   const count = Math.floor(quarters.length / 4)

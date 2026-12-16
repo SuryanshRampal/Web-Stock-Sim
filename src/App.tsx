@@ -2,7 +2,7 @@
 // the trading game otherwise. The game stays in place behind it, so nothing is lost.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { hasAccounts } from './engine/company.ts'
+import { stocks } from './data/stocks.ts'
 import { CompanyPage } from './screens/CompanyPage.tsx'
 import { Desk } from './screens/Desk.tsx'
 import { FrontPage } from './screens/FrontPage.tsx'
@@ -22,7 +22,7 @@ function App() {
   const round = useRound()
   const address = useSyncExternalStore(watchAddress, () => window.location.hash)
   const [page, symbol] = address.slice(1).split('/')
-  const reading = page === 'company' && hasAccounts(symbol)
+  const reading = page === 'company' && stocks.some((stock) => stock.symbol === symbol)
 
   // Going back to the desk returns to the desk, and anything else starts at the top.
   useEffect(() => {

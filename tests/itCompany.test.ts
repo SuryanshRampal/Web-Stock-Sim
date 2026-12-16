@@ -9,7 +9,7 @@ import { addQuarter, createEconomy } from '../src/engine/economy.ts'
 import { getItYears, itRatios, type ItYear } from '../src/engine/itAccounts.ts'
 import { addItQuarter, createItCompanies, createItCompany, type ItCompany, type ItStory } from '../src/engine/itCompany.ts'
 import { publishedItWorth, realItWorth } from '../src/engine/itValue.ts'
-import { DAYS_PER_QUARTER } from '../src/engine/shareMarket.ts'
+import { DAYS_PER_QUARTER } from '../src/engine/calendar.ts'
 import { createWorld, HISTORY, nextDay } from '../src/engine/world.ts'
 import { annualFile, resultsFile } from '../src/files/companyFiles.ts'
 import { findProblems } from '../tools/checkAccounts.ts'
@@ -114,14 +114,14 @@ test('hiding unpaid work lowers the real worth, but not what investors can see',
 })
 
 test('news about a company moves its share at once, the right way, and never by much', () => {
-  const moves = { 'big deal': [] as number[], 'client cut': [] as number[] }
+  const moves: Record<string, number[]> = { 'big deal': [], 'client cut': [] }
   for (let seed = 0; seed < 250; seed++) {
     let world = createWorld(seed)
     for (let i = 0; i < 2 * DAYS_PER_QUARTER; i++) world = nextDay(world)
     const { shares, index } = world.market
     shares.forEach(({ prices, news }, i) => {
       for (const { day, type } of news) {
-        assert.equal(world.now.companies[i].kind, 'it')
+        if (world.now.companies[i].kind !== 'it') continue
         assert.ok(day < prices.length, 'never from the future')
         moves[type].push(prices[day] / prices[day - 1] - index[day] / index[day - 1])
       }
@@ -152,7 +152,7 @@ test('reading the deals beats chasing growth, and nothing is certain', () => {
     let world = createWorld(seed)
     const years = world.now.companies.filter(isIt).map(getItYears)
     for (let i = 0; i < 2 * DAYS_PER_QUARTER; i++) world = nextDay(world)
-    const returns = world.market.shares.slice(2).map(({ prices }) => prices.at(-1)! / prices[START])
+    const returns = world.market.shares.slice(2, 4).map(({ prices }) => prices.at(-1)! / prices[START])
     const wasRight = (score: (years: ItYear[]) => number) =>
       (score(years[0]) > score(years[1])) === (returns[0] > returns[1])
     reading.push(wasRight(([, , now]) => (now.newDeals - now.cancelled) / now.dollarRevenue))
@@ -165,7 +165,7 @@ test('reading the deals beats chasing growth, and nothing is certain', () => {
 test('IT shares behave like real ones on results days', () => {
   const moves: number[] = []
   for (let seed = 1; seed <= 250; seed++) {
-    for (const { prices } of createWorld(seed).market.shares.slice(2)) {
+    for (const { prices } of createWorld(seed).market.shares.slice(2, 4)) {
       for (let day = DAYS_PER_QUARTER + 1; day < prices.length; day += DAYS_PER_QUARTER) {
         moves.push(Math.abs(prices[day] / prices[day - 1] - 1) * 100)
       }

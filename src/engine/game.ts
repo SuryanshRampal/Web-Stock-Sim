@@ -2,7 +2,9 @@
 // The screens only need to call the functions in this file.
 
 import { createMarket, isRoundOver, isShutForResults, ROUND_LENGTH, tickMarket, type Market } from './market.ts'
-import { createPortfolio, getFeesPaid, getTotalValue, placeOrder, STARTING_CASH, type Portfolio } from './portfolio.ts'
+import {
+  createPortfolio, getFeesPaid, getTotalValue, placeOrder, receiveDividends, STARTING_CASH, type Portfolio,
+} from './portfolio.ts'
 import { stocks } from '../data/stocks.ts'
 
 // To be graded, at least half of the money must be in shares for half the round.
@@ -14,6 +16,7 @@ export const INVESTED_TICKS = ROUND_LENGTH / 2
 export interface GameRecord {
   you: number[] // the user's return in percent, starting with 0
   hold: number[] // the same for buy and hold
+  holdDividends: number // the part of its return that came from dividends
   investedTicks: number // days with at least half of the money in shares
 }
 
@@ -32,7 +35,7 @@ export function startGame(gameNumber: number, start?: number): Game {
   return {
     market: createMarket(gameNumber, start),
     portfolio: createPortfolio(),
-    record: { you: [0], hold: [0], investedTicks: 0 },
+    record: { you: [0], hold: [0], holdDividends: 0, investedTicks: 0 },
   }
 }
 
@@ -40,27 +43,33 @@ export function tickGame(game: Game): Game {
   const market = tickMarket(game.market)
   if (market === game.market) return game // the round is over
 
-  const { portfolio, record } = game
+  const { record } = game
+  // Dividends go to whoever owned the shares before today.
+  const portfolio = receiveDividends(game.portfolio, market.tick, market.dividends)
+  const holdDividends = record.holdDividends +
+    averageOfStocks((symbol) => (market.dividends[symbol] ?? 0) / market.opening.prices[symbol])
   const total = getTotalValue(portfolio, market.prices)
   const inShares = (total - portfolio.cash) / total
   return {
-    ...game,
     market,
+    portfolio,
     record: {
       you: [...record.you, (total / STARTING_CASH - 1) * 100],
-      hold: [...record.hold, getHoldReturn(market)],
+      hold: [...record.hold, getHoldReturn(market) + holdDividends],
+      holdDividends,
       investedTicks: record.investedTicks + (inShares >= INVESTED_SHARE ? 1 : 0),
     },
   }
 }
 
-// Buy and hold: the same cash split equally across every stock at the start and
-// never traded. Its return is the average change of all the stocks.
-function getHoldReturn(market: Market): number {
-  let total = 0
-  for (const { symbol } of stocks) total += market.prices[symbol] / market.opening.prices[symbol] - 1
-  return (total / stocks.length) * 100
-}
+// Buy and hold: the same cash split equally across every stock at the start and never
+// traded. Its return is the average change of all the stocks. Its dividends stay in cash.
+const getHoldReturn = ({ prices, opening }: Market) =>
+  averageOfStocks((symbol) => prices[symbol] / opening.prices[symbol] - 1)
+
+// In percent.
+const averageOfStocks = (amount: (symbol: string) => number) =>
+  (stocks.reduce((total, { symbol }) => total + amount(symbol), 0) / stocks.length) * 100
 
 // Buys or sells at the current price.
 export function trade(game: Game, type: 'buy' | 'sell', symbol: string, quantity: number): GameTradeResult {

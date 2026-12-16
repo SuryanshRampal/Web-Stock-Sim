@@ -103,9 +103,10 @@ export function buildAnnualReport(paper: Paper, yearIndex: number, parts: {
   words: Words
   accounts: [heading: string, content: string][]
   owners?: Owners[] // at the end of this year and the two before it, newest first
+  promoters?: string // who the promoters are
   notes: string[]
 }): string[] {
-  const { words, accounts, owners, notes } = parts
+  const { words, accounts, owners, promoters = 'Promoters (the founding group)', notes } = parts
   const { name, look } = paper
   const title = `Annual report ${yearName(yearIndex)}`
   const letter = `<h1 style="max-width: 140mm">${words.letterTitle}</h1>
@@ -114,7 +115,7 @@ export function buildAnnualReport(paper: Paper, yearIndex: number, parts: {
   const ownersTable = owners ? `<h2>Who owns the company</h2>
     ${table(['Share of the company', ...owners.map((_, i) => shortDate((yearIndex - i) * 4 + 3))], owners, [
       { format: percent(1), rows: [
-        ['Promoters (the founding group)', (o) => o.promoters], ['Foreign investors', (o) => o.foreign],
+        [promoters, (o) => o.promoters], ['Foreign investors', (o) => o.foreign],
         ['Indian mutual funds and insurers', (o) => o.indianFunds], ['The public and others', (o) => o.public]] },
     ], 'tight')}` : ''
   const risks = `<h1>Risks and notes</h1><h2>What could go wrong</h2>

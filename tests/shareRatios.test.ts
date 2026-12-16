@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getYears } from '../src/engine/bankAccounts.ts'
+import { getIndustryYears } from '../src/engine/industryAccounts.ts'
 import { getItYears } from '../src/engine/itAccounts.ts'
 import { dateOfDay } from '../src/engine/calendar.ts'
-import { DAYS_PER_QUARTER } from '../src/engine/shareMarket.ts'
+import { DAYS_PER_QUARTER } from '../src/engine/calendar.ts'
 import { otherCompanies, shareRatios } from '../src/engine/shareRatios.ts'
 import { createWorld, nextDay } from '../src/engine/world.ts'
 
@@ -15,7 +16,8 @@ test('the ratios agree with the price and the published accounts', () => {
   for (let seed = 0; seed < 50; seed++) {
     const world = createWorld(seed)
     world.now.companies.forEach((company, i) => {
-      const year = company.kind === 'bank' ? getYears(company).at(-1)! : getItYears(company).at(-1)!
+      const years = company.kind === 'bank' ? getYears(company) : company.kind === 'it' ? getItYears(company) : getIndustryYears(company)
+      const year = years.at(-1)!
       const price = world.market.shares[i].prices.at(-1)!
       const facts = shareRatios(world, company.symbol)
       assert.equal(facts.price, price)
@@ -47,6 +49,24 @@ test('the other companies give a believable average, at the start and a year lat
         assert.ok(it.returnOnEquity > 18 && it.returnOnEquity < 45, aboutIt)
         assert.ok(it.margin > 13 && it.margin < 28, aboutIt)
         assert.ok(it.growth > -15 && it.growth < 22, aboutIt)
+
+        const group = otherCompanies(world, 'group')
+        const aboutGroup = `seed ${seed}, day ${day}: ${JSON.stringify(group)}`
+        assert.ok(group.priceToEarnings! > 11 && group.priceToEarnings! < 50, aboutGroup)
+        assert.ok(group.returnOnEquity > 4 && group.returnOnEquity < 15, aboutGroup)
+        assert.ok(group.debtToEquity > 20 && group.debtToEquity < 75, aboutGroup)
+
+        const oil = otherCompanies(world, 'oil')
+        const aboutOil = `seed ${seed}, day ${day}: ${JSON.stringify(oil)}`
+        assert.ok(oil.priceToEarnings! > 3.5 && oil.priceToEarnings! < 28, aboutOil)
+        assert.ok(oil.returnOnEquity > 5 && oil.returnOnEquity < 27, aboutOil)
+        assert.ok(oil.yearsLeft > 7 && oil.yearsLeft < 12, aboutOil)
+
+        const pharma = otherCompanies(world, 'pharma')
+        const aboutPharma = `seed ${seed}, day ${day}: ${JSON.stringify(pharma)}`
+        assert.ok(pharma.priceToEarnings! > 15 && pharma.priceToEarnings! < 55, aboutPharma)
+        assert.ok(pharma.returnOnEquity > 12 && pharma.returnOnEquity < 24, aboutPharma)
+        assert.ok(pharma.research > 4.5 && pharma.research < 8, aboutPharma)
       }
       world = nextDay(world)
     }

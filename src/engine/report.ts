@@ -3,7 +3,7 @@
 // smaller fall along the way.
 
 import { INVESTED_TICKS, type Game } from './game.ts'
-import { getFeesPaid } from './portfolio.ts'
+import { getDividends, getFeesPaid } from './portfolio.ts'
 
 export const GOAL = 'Beat buy and hold, with a smaller biggest fall'
 
@@ -18,6 +18,7 @@ export interface Report {
   investedTicks: number
   trades: number
   feesPaid: number
+  dividends: number // rupees received
 }
 
 export function getReport({ record, portfolio }: Game): Report {
@@ -35,6 +36,7 @@ export function getReport({ record, portfolio }: Game): Report {
     investedTicks: record.investedTicks,
     trades: portfolio.trades.length,
     feesPaid: getFeesPaid(portfolio),
+    dividends: getDividends(portfolio),
   }
 }
 

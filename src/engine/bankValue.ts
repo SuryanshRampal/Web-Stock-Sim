@@ -50,10 +50,10 @@ const averageEquity = (quarters: Quarter[]) =>
 
 // The bank's own money, after taking off dividends it has yet to pay. They build up a
 // little each quarter, so the share doesn't seem to lose value all at once when the
-// yearly dividend is paid in the second quarter.
+// yearly dividend is paid in the first quarter.
 function ownMoney(bank: Bank): number {
   const season = (bank.quarters.length - 1) % 4
-  const partOwed = [1.25, 0.5, 0.75, 1][season]
+  const partOwed = [0.25, 0.5, 0.75, 1][season]
   return bank.quarters.at(-1)!.sheet.equity - bank.dividends.at(-1)! * bank.shares * partOwed
 }
 

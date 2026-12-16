@@ -3,8 +3,12 @@
 
 import { addUp, ratios } from './bankAccounts.ts'
 import { publishedWorth, type Company, type Kind } from './company.ts'
+import { addUpIndustry, industryRatios } from './industryAccounts.ts'
 import { addUpIt, itRatios } from './itAccounts.ts'
-import { DAYS_PER_YEAR, measureBeta } from './shareMarket.ts'
+import { addUpOilWork } from './oilCompany.ts'
+import { DAYS_PER_YEAR } from './calendar.ts'
+import { addUpPharmaWork } from './pharmaCompany.ts'
+import { measureBeta } from './shareMarket.ts'
 import type { World } from './world.ts'
 
 // The last four quarters added together. It is a full year, whatever the month.
@@ -15,11 +19,23 @@ export function lastYear(company: Company) {
     const { margin, badLoans, returnOnEquity } = ratios(year, year.before, company.shares, 1)
     return { profit: year.profit, equity: year.sheet.equity, returnOnEquity, strengths: { kind: company.kind, margin, badLoans } }
   }
-  const year = addUpIt(company.quarters.slice(-4), company.quarters.at(-5) ?? company.opening)
-  const { margin, returnOnEquity } = itRatios(year, year.before, company.shares, 1)
-  const before = company.quarters.slice(-8, -4).reduce((total, quarter) => total + quarter.dollarRevenue, 0)
-  const growth = (year.dollarRevenue / before - 1) * 100
-  return { profit: year.profit, equity: year.sheet.equity, returnOnEquity, strengths: { kind: company.kind, margin, growth } }
+  if (company.kind === 'it') {
+    const year = addUpIt(company.quarters.slice(-4), company.quarters.at(-5) ?? company.opening)
+    const { margin, returnOnEquity } = itRatios(year, year.before, company.shares, 1)
+    const before = company.quarters.slice(-8, -4).reduce((total, quarter) => total + quarter.dollarRevenue, 0)
+    const growth = (year.dollarRevenue / before - 1) * 100
+    return { profit: year.profit, equity: year.sheet.equity, returnOnEquity, strengths: { kind: company.kind, margin, growth } }
+  }
+  const year = addUpIndustry(company.quarters.slice(-4), company.quarters.at(-5) ?? company.opening)
+  const { margin, returnOnEquity, debtToEquity } = industryRatios(year, year.before, company.shares, 1)
+  const common = { profit: year.profit, equity: year.sheet.equity, returnOnEquity }
+  if (company.kind === 'group') return { ...common, strengths: { kind: company.kind, margin, debtToEquity } }
+  if (company.kind === 'pharma') {
+    const { research } = addUpPharmaWork(company.work.slice(-4))
+    return { ...common, strengths: { kind: company.kind, margin, research: (research / year.revenue) * 100 } }
+  }
+  const work = addUpOilWork(company.work.slice(-4), 0)
+  return { ...common, strengths: { kind: company.kind, margin, yearsLeft: work.reserves / work.pumped } }
 }
 
 // What you pay for a share, next to what you get for it.
@@ -53,6 +69,10 @@ export function shareRatios({ now, market }: World, symbol: string) {
     ...compareWithPrice(price, { profit, equity, dividends: dividend * company.shares, shares: company.shares }),
     returnOnEquity,
     strengths,
+    // The oil price matters to these two kinds of company every day.
+    oil: company.kind === 'oil' || company.kind === 'group'
+      ? { kind: company.kind, price: market.oil.at(-1)!, change: (market.oil.at(-1)! / market.oil.at(-DAYS_PER_YEAR - 1)! - 1) * 100 }
+      : null,
   }
 }
 
@@ -79,7 +99,11 @@ export function otherCompanies({ now, market }: World, kind: Kind) {
     }),
     returnOnEquity: average((year) => year.returnOnEquity),
     margin: average((year) => year.strengths.margin),
+    // Each kind of company has one more number of its own.
     badLoans: average(({ strengths }) => (strengths.kind === 'bank' ? strengths.badLoans : 0)),
     growth: average(({ strengths }) => (strengths.kind === 'it' ? strengths.growth : 0)),
+    debtToEquity: average(({ strengths }) => (strengths.kind === 'group' ? strengths.debtToEquity : 0)),
+    yearsLeft: average(({ strengths }) => (strengths.kind === 'oil' ? strengths.yearsLeft : 0)),
+    research: average(({ strengths }) => (strengths.kind === 'pharma' ? strengths.research : 0)),
   }
 }

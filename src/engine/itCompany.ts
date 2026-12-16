@@ -6,7 +6,7 @@
 // company stops winning work, its revenue and profit still look fine for some quarters.
 
 import { itProfiles, type ItProfile } from '../data/itCompanies.ts'
-import { dividendDue } from './bankAccounts.ts'
+import { dividendDue } from './dividends.ts'
 import { NORMAL_WORLD_GROWTH, type Economy } from './economy.ts'
 import { getItYears, itRatios, openItAccounts, runItQuarter, type ItAccounts } from './itAccounts.ts'
 import { makeOwners, moveOwners, type Owners } from './owners.ts'

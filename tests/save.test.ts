@@ -52,7 +52,7 @@ test('a broken save is refused', () => {
   // Each of these changes one thing that should never be wrong.
   // "any" lets the test break the data on purpose.
   const damage: ((save: any) => void)[] = [
-    (save) => (save.version = 3),
+    (save) => (save.version = 4),
     (save) => (save.tick = ROUND_LENGTH + 1),
     (save) => (save.tick = 5), // before some of the trades
     (save) => (save.tick = 39), // the value no longer matches

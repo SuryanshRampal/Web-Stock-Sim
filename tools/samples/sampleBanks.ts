@@ -1,7 +1,8 @@
 // The two hand-made sample banks. Their assumptions are typed in, quarter by quarter,
 // from Q1 FY24 to Q1 FY27. They are made up, and not taken from any real company.
 
-import { dividendDue, openAccounts, runQuarter, type Accounts, type Assumptions } from '../../src/engine/bankAccounts.ts'
+import { openAccounts, runQuarter, type Accounts, type Assumptions } from '../../src/engine/bankAccounts.ts'
+import { dividendDue } from '../../src/engine/dividends.ts'
 
 interface SampleInput {
   name: string
@@ -18,7 +19,7 @@ function run({ name, shares, dividends, opening, quarters }: SampleInput): Accou
     opening: openAccounts({ ...opening, shareCapital: shares, loansToDeposits, lowCostShare }),
   }
   quarters.forEach((assumptions, i) => {
-    accounts.quarters.push(runQuarter(assumptions, accounts.quarters.at(-1) ?? accounts.opening, dividendDue(accounts, i)))
+    accounts.quarters.push(runQuarter(assumptions, accounts.quarters.at(-1) ?? accounts.opening, dividendDue({ ...accounts, kind: 'bank' }, i)))
   })
   return accounts
 }

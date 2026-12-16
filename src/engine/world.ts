@@ -4,9 +4,10 @@
 // "now" is what has been published. "coming" is how the current quarter will turn out.
 // It is already decided, but nobody in the game knows it until results day.
 
+import { DAYS_PER_QUARTER } from './calendar.ts'
 import { addCompanyQuarter, createCompanies, createOthers, type Company } from './company.ts'
 import { addQuarter, createEconomy, type Economy } from './economy.ts'
-import { addDay, DAYS_PER_QUARTER, openMarket, publishResults, startQuarter, type ShareMarket } from './shareMarket.ts'
+import { addDay, openMarket, publishResults, startQuarter, type ShareMarket } from './shareMarket.ts'
 
 export const HISTORY = 12 // quarters played before the game starts
 
@@ -29,7 +30,7 @@ export function createWorld(seed: number): World {
   const economy = createEconomy(seed, HISTORY)
   const past = (quarters: number): Economy => ({ ...economy, quarters: economy.quarters.slice(0, quarters) })
   let companies = createCompanies(past(1), seed)
-  let market = openMarket(companies, economy.quarters[0].interestRate, seed ^ 0x5bd1e995)
+  let market = openMarket(companies, economy.quarters[0], seed ^ 0x5bd1e995)
 
   // Live through the past day by day, so that the price charts have a history.
   for (let quarter = 1; quarter < HISTORY; quarter++) {

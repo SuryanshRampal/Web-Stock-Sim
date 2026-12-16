@@ -3,7 +3,8 @@
 // Day 0 is 30 June 2023, the end of the first quarter. Each quarter has 62 trading days.
 // Real ones have a few more or less, so ours are spread evenly over its weekdays.
 
-import { DAYS_PER_QUARTER } from './shareMarket.ts'
+export const DAYS_PER_QUARTER = 62
+export const DAYS_PER_YEAR = DAYS_PER_QUARTER * 4
 
 const DAY = 24 * 60 * 60 * 1000
 

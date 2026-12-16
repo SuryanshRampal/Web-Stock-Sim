@@ -80,8 +80,11 @@
 }
 
 .company-title h1 {
+  /* A long name takes two lines, so the price stays beside it. */
+  flex: 1 1 min(100%, 34rem);
   font: 400 clamp(3.25rem, 8vw, 7rem) / 0.9 var(--serif);
   letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
 .company-price {

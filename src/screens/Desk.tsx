@@ -9,11 +9,10 @@ import { TradeHistory } from '../components/TradeHistory.tsx'
 import { stocks } from '../data/stocks.ts'
 import { dateOfDay } from '../engine/calendar.ts'
 import { allNews, type Story } from '../engine/companyNews.ts'
-import { hasAccounts } from '../engine/company.ts'
 import { formatNumber, formatPercent, formatRupees } from '../engine/format.ts'
 import { getResult, INVESTED_TICKS } from '../engine/game.ts'
 import { getDay, ROUND_LENGTH } from '../engine/market.ts'
-import { getFee, getHoldingProfit, type Holding } from '../engine/portfolio.ts'
+import { getDividends, getFee, getHoldingProfit, type Holding } from '../engine/portfolio.ts'
 import { GOAL } from '../engine/report.ts'
 import { closesUpTo, worldOn } from '../engine/today.ts'
 import type { RoundControls } from '../useRound.ts'
@@ -21,9 +20,6 @@ import './Desk.css'
 
 const shortDate = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const weekday = new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' })
-
-// Only some companies have a page and published results so far.
-const hasPage = hasAccounts
 
 export function Desk({ round, onReadResult }: { round: RoundControls; onReadResult: () => void }) {
   const [symbol, setSymbol] = useState('HDBCBANK')
@@ -100,19 +96,15 @@ export function Desk({ round, onReadResult }: { round: RoundControls; onReadResu
                 </button>
                 {chosen && (
                   <p className="share-more">
-                    {hasPage(item.symbol) ? (
-                      <CompanyLink symbol={item.symbol} onOpen={round.pause}>
-                        Read about {item.name}
-                      </CompanyLink>
-                    ) : (
-                      'Its company page isn’t ready yet'
-                    )}
+                    <CompanyLink symbol={item.symbol} onOpen={round.pause}>
+                      Read about {item.name}
+                    </CompanyLink>
                   </p>
                 )}
               </Fragment>
             )
           })}
-          <TradeHistory trades={portfolio.trades} firstDay={opening.day} />
+          <TradeHistory portfolio={portfolio} firstDay={opening.day} />
         </div>
 
         <section className="lead" aria-label="News and chart">
@@ -128,7 +120,6 @@ export function Desk({ round, onReadResult }: { round: RoundControls; onReadResu
             key={started ? 'round' : 'history'}
             name={stock.name}
             closes={closes[symbol]}
-            hasResults={hasPage(symbol)}
             round={
               started
                 ? {
@@ -161,6 +152,7 @@ export function Desk({ round, onReadResult }: { round: RoundControls; onReadResu
             name={stock.name}
             price={market.prices[symbol]}
             holding={portfolio.holdings[symbol]}
+            dividends={getDividends(portfolio, symbol)}
             round={round}
           />
         </section>
@@ -222,7 +214,7 @@ function LeadStory({ round, news }: { round: RoundControls; news: Story[] }) {
     else if (move >= 2.5) size = 'medium'
     more = latest.slice(1)
     if (shutForResults) {
-      headline = 'Banks and IT companies publish their results'
+      headline = 'All eight companies publish their results'
       more = latest
     }
   }
@@ -252,6 +244,12 @@ function LeadStory({ round, news }: { round: RoundControls; news: Story[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {!over && latest.some((story) => story.isDividend) && (
+        <p className="story-note">
+          Everyone who already owned the share gets this in cash. The company now has that much less, so it comes off the share price too, on
+          top of the day’s other ups and downs.
+        </p>
       )}
       {shutForResults && !over && (
         <p className="story-note">The market has shut for the day, so the clock has stopped. Prices will react when it opens again.</p>
@@ -290,6 +288,10 @@ function Money({ round }: { round: RoundControls }) {
         <dt>Cash left</dt>
         <dd>{formatRupees(round.game.portfolio.cash)}</dd>
       </div>
+      <div>
+        <dt>Dividends so far</dt>
+        <dd>{formatRupees(getDividends(round.game.portfolio))}</dd>
+      </div>
       <div className="money-goal">
         <dt>Goal</dt>
         <dd>
@@ -309,10 +311,11 @@ interface OrderFormProps {
   name: string
   price: number
   holding: Holding | undefined
+  dividends: number // rupees this company has paid the player in this round
   round: RoundControls
 }
 
-function OrderForm({ symbol, name, price, holding, round }: OrderFormProps) {
+function OrderForm({ symbol, name, price, holding, dividends, round }: OrderFormProps) {
   const [text, setText] = useState('10')
   const quantity = text.trim() === '' ? NaN : Number(text)
   const value = quantity > 0 ? quantity * price : 0
@@ -325,6 +328,7 @@ function OrderForm({ symbol, name, price, holding, round }: OrderFormProps) {
           <>
             You own {holding.quantity}, bought at {formatNumber(holding.averagePrice)} on average.{' '}
             <Profit amount={getHoldingProfit(holding, price)} />
+            {dividends > 0 && ` It has also paid you ${formatRupees(dividends)} in dividends.`}
           </>
         ) : (
           'You own no shares'
