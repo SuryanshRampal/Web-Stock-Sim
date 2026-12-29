@@ -1,0 +1,136 @@
+.why {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 1.5rem 3rem;
+  margin-top: 2.5rem;
+  padding: 1.5rem 0 1rem;
+  border-top: 1px solid var(--ink);
+}
+
+.why h3 {
+  font: 400 clamp(2rem, 3.6vw, 3.25rem) / 1 var(--serif);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  outline: none;
+  scroll-margin-top: 1.5rem;
+}
+
+.why-intro > p {
+  max-width: 26rem;
+  margin-top: 0.75rem;
+}
+
+.why-shares {
+  margin-top: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.result .why-shares button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  align-items: center;
+  text-align: left;
+}
+
+.result .why-shares button:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.result .why-shares button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  font-weight: 600;
+}
+
+.why-meaning {
+  max-width: 42em;
+  font: 400 1.25rem / 1.4 var(--serif);
+}
+
+.why ul {
+  margin: 1rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.why li {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: 0.15rem 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.why li .change {
+  grid-column: 3;
+  text-align: right;
+  font-weight: 600;
+}
+
+.why-cause {
+  font-weight: 600;
+}
+
+.why-note {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.why li .why-note {
+  grid-column: 1 / -1;
+}
+
+/* A line down the middle: gains go to the right of it, and falls to the left. */
+.why-bar {
+  position: relative;
+  height: 0.75rem;
+}
+
+.why-bar::before {
+  content: '';
+  position: absolute;
+  inset: -0.25rem auto -0.25rem 50%;
+  border-left: 1px solid var(--ink-soft);
+}
+
+.why-bar i {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  background: var(--ink);
+  transition: width 0.4s var(--smooth);
+}
+
+.why-bar i.down {
+  inset: 0 50% 0 auto;
+}
+
+.why .why-total {
+  border-top-color: var(--ink);
+}
+
+@media (max-width: 800px) {
+  .why {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .why li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .why li .change {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .why-bar {
+    grid-column: 1 / -1;
+    margin: 0.3rem 0;
+  }
+}

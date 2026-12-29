@@ -10,6 +10,7 @@ import { formatNumber, formatPercent, formatRupees } from '../engine/format.ts'
 import { INVESTED_TICKS, type Game } from '../engine/game.ts'
 import { getDay, ROUND_LENGTH } from '../engine/market.ts'
 import { getReport, GOAL } from '../engine/report.ts'
+import { WhyMoved } from './WhyMoved.tsx'
 import './ResultPage.css'
 
 interface Props {
@@ -23,9 +24,15 @@ const STORIES = 5 // how many of the round's stories to print
 
 export function ResultPage({ game, onStart, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const whyRef = useRef<HTMLHeadingElement>(null)
 
   // Move the keyboard and screen readers to the new page.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), [])
+
+  function showWhy() {
+    whyRef.current!.focus({ preventScroll: true })
+    whyRef.current!.scrollIntoView()
+  }
 
   const report = getReport(game)
   const { holdReturn, holdFall } = report
@@ -76,9 +83,12 @@ export function ResultPage({ game, onStart, onClose }: Props) {
           </dl>
           <div className="card-buttons">
             <button onClick={onStart}>Start a new round</button>
+            <button onClick={showWhy}>See why shares moved</button>
           </div>
         </section>
       </div>
+
+      <WhyMoved game={game} heading={whyRef} />
     </div>
   )
 }

@@ -1,0 +1,78 @@
+// The end of the result page: why each share the player bought went up or down. Someone
+// who didn't buy anything sees all eight.
+
+import { useState, type RefObject } from 'react'
+import { Change } from '../components/Change.tsx'
+import { stocks } from '../data/stocks.ts'
+import type { Game } from '../engine/game.ts'
+import { getDay } from '../engine/market.ts'
+import { worldOn } from '../engine/today.ts'
+import { causeNames, sharesTraded, whyItMoved } from '../engine/whyMoved.ts'
+import './WhyMoved.css'
+
+interface Props {
+  game: Game
+  heading: RefObject<HTMLHeadingElement | null> // so a button higher up can jump here
+}
+
+export function WhyMoved({ game, heading }: Props) {
+  const { market, portfolio } = game
+  const bought = sharesTraded(portfolio)
+  const shown = bought.length > 0 ? bought : stocks.map(({ symbol }) => symbol)
+  const day = getDay(market)
+  const world = worldOn(market.game, day)
+  const moves = shown.map((symbol) => whyItMoved(world, symbol, market.opening.day, day))
+  const [chosen, setChosen] = useState(shown[0])
+  const { parts, meaning, name, total } = moves.find(({ symbol }) => symbol === chosen)!
+
+  // Every share uses the same scale, so a longer bar always means a bigger move.
+  const longest = Math.max(...moves.flatMap((move) => move.parts.map(({ percent }) => Math.abs(percent))), 1)
+
+  return (
+    <section className="why" aria-labelledby="why-title">
+      <div className="why-intro">
+        <h3 id="why-title" ref={heading} tabIndex={-1}>
+          {bought.length > 0 ? 'Why your shares moved' : 'Why shares moved'}
+        </h3>
+        <p>
+          {bought.length > 0
+            ? 'These are for the whole six months, even if you owned a share for only part of them.'
+            : 'You didn’t buy any this time, so here are all eight, over the whole six months.'}
+        </p>
+        <div className="why-shares" role="group" aria-label="Choose a share">
+          {moves.map((move) => (
+            <button key={move.symbol} aria-pressed={move.symbol === chosen} onClick={() => setChosen(move.symbol)}>
+              {move.name} <Change percent={move.total} estimate />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="why-meaning" aria-live="polite">
+          {meaning}
+        </p>
+        <ul aria-label={`What moved ${name}`}>
+          {parts.map(({ cause, percent, note }) => (
+            <li key={cause}>
+              <span className="why-cause">{causeNames[cause]}</span>
+              <span className="why-bar" aria-hidden="true">
+                <i className={percent < 0 ? 'down' : ''} style={{ width: `${(Math.abs(percent) / longest) * 50}%` }} />
+              </span>
+              <Change percent={percent} estimate />
+              <span className="why-note">{note}</span>
+            </li>
+          ))}
+          <li className="why-total">
+            <span className="why-cause">All together</span>
+            <Change percent={total} estimate />
+          </li>
+        </ul>
+        <p className="why-note">
+          The whole market means every company, not only the eight here. These are estimates from prices and news. Nobody can know every
+          reason, in real life either.
+        </p>
+      </div>
+    </section>
+  )
+}
