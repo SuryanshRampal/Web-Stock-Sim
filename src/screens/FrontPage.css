@@ -55,6 +55,11 @@
   mask: var(--art) center / contain no-repeat;
 }
 
+/* On a wide page, the headline and the note go to opposite corners. */
+.edition-foot {
+  display: contents;
+}
+
 .splash {
   position: absolute;
   left: var(--edge);
@@ -102,6 +107,15 @@
   background: var(--paper);
 }
 
+.intro-buttons .plain {
+  padding: 0.35rem;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
 .solid:hover {
   color: var(--ink);
   background: var(--paper);
@@ -129,18 +143,26 @@
     translate: -47% 0;
   }
 
-  .splash {
-    bottom: 15.75rem;
+  /* The headline sits on top of the note, however long the note is. */
+  .edition-foot {
+    position: absolute;
+    inset: auto var(--edge) 1.25rem;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .splash,
+  .intro {
+    position: static;
     width: auto;
-    right: var(--edge);
+  }
+
+  .splash {
     font-size: clamp(2.25rem, 10.5vw, 3.5rem);
     max-width: 10em;
   }
 
   .intro {
-    left: var(--edge);
-    bottom: 1.25rem;
-    width: auto;
     font-size: 1.0625rem;
   }
 

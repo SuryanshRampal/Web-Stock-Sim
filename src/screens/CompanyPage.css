@@ -156,6 +156,22 @@
   font: 500 0.75rem / 1.4 var(--sans);
 }
 
+/* It would cover the part that the guide points at. */
+.guided .company-nav {
+  position: static;
+}
+
+/* Each part is only as tall as what is in it, so the window fits it closely. */
+.guided .company-columns,
+.guided .company-halves {
+  align-items: start;
+}
+
+.company-bar .company-link {
+  padding: 0.25rem 0;
+  font-size: inherit;
+}
+
 /* A phone has no keys to press. */
 @media (hover: none) {
   .company-nav kbd {

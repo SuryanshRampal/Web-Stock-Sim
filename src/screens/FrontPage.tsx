@@ -10,6 +10,8 @@ interface Props {
   saveWasBroken: boolean
   onContinue: () => void
   onStart: () => void
+  practised: boolean // has the visitor seen the practice run?
+  onPractise: (button: HTMLElement) => void
 }
 
 const today = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full' }).format(new Date())
@@ -31,7 +33,8 @@ export function FrontPage(props: Props) {
 }
 
 function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
-  const { waiting, saveWasBroken, onContinue, onStart } = props
+  const { waiting, saveWasBroken, onContinue, onStart, practised, onPractise } = props
+  const isNew = !waiting && !practised // new visitors are offered the practice run first
   const day = time === 'day'
   const Name = day ? 'h1' : 'p' // the page should have only one main heading
   return (
@@ -45,33 +48,45 @@ function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
 
       <div className="portrait" aria-hidden="true" />
 
-      <p className="splash">
-        {day ? 'Markets soar as buyers pile in' : 'Markets sink as sellers rush out'}
-      </p>
+      <div className="edition-foot">
+        <p className="splash">
+          {day ? 'Markets soar as buyers pile in' : 'Markets sink as sellers rush out'}
+        </p>
 
-      <div className="intro">
-        {waiting ? (
-          <p>
-            Your round is waiting where you left it. A new round replaces it, with a new past
-            and a new future for every company.
-          </p>
-        ) : (
-          <p>
-            {saveWasBroken && 'Your saved round couldn’t be opened, so here’s a fresh start. '}
-            Read the companies first. Then trade six months of market in a few minutes, with
-            ₹10,00,000 of pretend money. Nobody knows what comes next, just like in real life.
-          </p>
-        )}
-        <p className="save-note">Your round saves by itself, in this browser only.</p>
-        <div className="intro-buttons">
-          {waiting && (
-            <button className="solid" onClick={onContinue}>
-              Continue your round
-            </button>
+        <div className="intro">
+          {waiting ? (
+            <p>
+              Your round is waiting where you left it. A new round replaces it, with a new past
+              and a new future for every company.
+            </p>
+          ) : (
+            <p>
+              {saveWasBroken && 'Your saved round couldn’t be opened, so here’s a fresh start. '}
+              Read the companies first. Then trade six months of market in a few minutes, with
+              ₹10,00,000 of pretend money. Nobody knows what comes next, just like in real life.
+            </p>
           )}
-          <button className={waiting ? 'outline' : 'solid'} onClick={onStart}>
-            {waiting ? 'Start a new round' : 'Go to the trading desk'}
-          </button>
+          <p className="save-note">Your round saves by itself, in this browser only.</p>
+          <div className="intro-buttons">
+            {isNew && (
+              <button className="solid" onClick={(event) => onPractise(event.currentTarget)}>
+                Show me how it works
+              </button>
+            )}
+            {waiting && (
+              <button className="solid" onClick={onContinue}>
+                Continue your round
+              </button>
+            )}
+            <button className={waiting || isNew ? 'outline' : 'solid'} onClick={onStart}>
+              {waiting ? 'Start a new round' : 'Go to the trading desk'}
+            </button>
+            {!isNew && (
+              <button className="plain" onClick={(event) => onPractise(event.currentTarget)}>
+                Practise with a guide
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

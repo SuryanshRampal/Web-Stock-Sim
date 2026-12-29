@@ -394,16 +394,79 @@
     order: -1;
   }
 
+  /* All eight companies sit in a small grid at the top, so the choice is seen first. The
+     list of trades moves to the bottom, so "contents" lets the two go to different places. */
   .desk-columns > .shares {
+    display: contents;
+  }
+
+  .share-list {
+    order: -2;
     grid-column: 1 / -1;
-    padding-right: 0;
-    border-top: 1px solid var(--ink);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .share-list > h2 {
+    grid-column: 1 / -1;
+  }
+
+  .share {
+    grid-template-columns: auto 1fr;
+    width: auto;
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .share-name,
+  .share-sector {
+    grid-column: 1 / -1;
+  }
+
+  .share-price {
+    order: 1;
+    justify-self: start;
+  }
+
+  .share .change {
+    order: 1;
+    align-self: center;
+  }
+
+  .share-more {
+    order: 1;
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0.8rem 0.75rem;
+    border: 0;
+  }
+
+  .desk-columns .trades {
+    grid-column: 1 / -1;
+    min-height: 0;
+    padding-bottom: 1.25rem;
+  }
+
+  .trades .trades-scroll {
+    flex: none;
+    max-height: 24rem;
   }
 }
 
 @media (max-width: 800px) {
   .desk-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .share-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .share {
+    padding: 0.5rem 0.6rem;
+    line-height: 1.35;
   }
 
   .desk-name {

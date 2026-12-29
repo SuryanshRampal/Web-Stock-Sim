@@ -94,10 +94,16 @@ const ownedBy = (name: string) => (name.endsWith('s') ? `${name}â€™` : `${name}â
 // Headlines use a shorter name.
 const shortName = ({ name }: { name: string }) => name.replace(' Svcs', '')
 
+// Whether a profit surprised people. Anything within 2% of the forecast is what they expected.
+export function surprise(profit: number, forecast: number): 'beat' | 'missed' | 'as expected' {
+  if (profit > forecast * 1.02) return 'beat'
+  return profit < forecast * 0.98 ? 'missed' : 'as expected'
+}
+
 // Compares a profit with last year and with the forecast, in one sentence.
 export function resultsHeadline(name: string, profit: number, yearAgo: number, forecast: number): string {
-  const beat = profit > forecast * 1.02
-  const missed = profit < forecast * 0.98
+  const beat = surprise(profit, forecast) === 'beat'
+  const missed = surprise(profit, forecast) === 'missed'
   if (profit < 0) return `${name} makes a loss for the quarter`
   const change = Math.round((profit / yearAgo - 1) * 100)
   if (yearAgo <= 0) return `${name} is back in profit`

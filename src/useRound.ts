@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { newGameNumber, startGame, tickGame, trade, type Game } from './engine/game.ts'
 import { isRoundOver, isShutForResults } from './engine/market.ts'
+import { startPractice } from './engine/practice.ts'
 import { decodeGame, encodeGame } from './engine/save.ts'
 import { FIRST_GAME, lastClosedDay } from './engine/today.ts'
 
@@ -39,8 +40,9 @@ function openSaved(): { game: Game; broken: boolean } {
   return { game: saved, broken: false }
 }
 
-export function useRound() {
-  const [opened] = useState(openSaved)
+// A practice round has its own money and is never saved, so it can't touch the real one.
+export function useRound(practice = false) {
+  const [opened] = useState(() => (practice ? { game: startPractice(), broken: false } : openSaved()))
   const [game, setGame] = useState(opened.game)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -53,8 +55,8 @@ export function useRound() {
   const latest = useRef(game)
   useEffect(() => {
     latest.current = game
-    if (!running || game.market.tick % SAVE_EVERY === 0) store(game)
-  }, [game, running])
+    if (!practice && (!running || game.market.tick % SAVE_EVERY === 0)) store(game)
+  }, [game, running, practice])
 
   useEffect(() => {
     if (!running) return
@@ -70,6 +72,7 @@ export function useRound() {
 
   // Save the very latest state when the page is closed, refreshed or hidden.
   useEffect(() => {
+    if (practice) return
     const saveLatest = () => store(latest.current)
     window.addEventListener('pagehide', saveLatest)
     document.addEventListener('visibilitychange', saveLatest)
@@ -77,7 +80,7 @@ export function useRound() {
       window.removeEventListener('pagehide', saveLatest)
       document.removeEventListener('visibilitychange', saveLatest)
     }
-  }, [])
+  }, [practice])
 
   return {
     game,

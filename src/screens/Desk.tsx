@@ -1,6 +1,6 @@
 // The trading desk: share prices, the lead story with a chart, and the order form.
 
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 import { Change } from '../components/Change.tsx'
 import { PriceChart } from '../components/PriceChart.tsx'
 import { RollingNumber } from '../components/RollingNumber.tsx'
@@ -13,6 +13,7 @@ import { formatNumber, formatPercent, formatRupees } from '../engine/format.ts'
 import { getResult, INVESTED_TICKS } from '../engine/game.ts'
 import { getDay, ROUND_LENGTH } from '../engine/market.ts'
 import { getDividends, getFee, getHoldingProfit, type Holding } from '../engine/portfolio.ts'
+import { practiceQuantity } from '../engine/practice.ts'
 import { GOAL } from '../engine/report.ts'
 import { closesUpTo, worldOn } from '../engine/today.ts'
 import type { RoundControls } from '../useRound.ts'
@@ -21,7 +22,18 @@ import './Desk.css'
 const shortDate = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const weekday = new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' })
 
-export function Desk({ round, onReadResult }: { round: RoundControls; onReadResult: () => void }) {
+// The parts of the desk that a guide can point at.
+export type DeskPart = 'bar' | 'shares' | 'story' | 'chart' | 'money' | 'order'
+
+interface Props {
+  round: RoundControls
+  onReadResult?: () => void
+  // Only while a guide is open: the part that can be used now, and what to do when a
+  // company is chosen. Nothing looks chosen until then, so nothing looks recommended.
+  guide?: { practice: boolean; focus: DeskPart; chosen: boolean; onChoose: (symbol: string) => void; onRead?: () => void }
+}
+
+export function Desk({ round, onReadResult, guide }: Props) {
   const [symbol, setSymbol] = useState('HDBCBANK')
   const { game, over, shutForResults } = round
   const { market, portfolio } = game
@@ -29,6 +41,7 @@ export function Desk({ round, onReadResult }: { round: RoundControls; onReadResu
   const day = getDay(market)
   const stock = stocks.find((item) => item.symbol === symbol)!
   const started = tick > 0
+  const practice = guide?.practice ?? false
 
   const closes = closesUpTo(number, day)
   // How far a share moved on the newest day.
@@ -46,9 +59,17 @@ export function Desk({ round, onReadResult }: { round: RoundControls; onReadResu
 
   const news = allNews(number, day).filter((story) => story.day > opening.day)
 
+  // Names a part, and switches it off while a guide is pointing somewhere else.
+  const part = (name: DeskPart) => ({ 'data-part': name, inert: guide !== undefined && guide.focus !== name })
+
+  function choose(name: string) {
+    setSymbol(name)
+    guide?.onChoose(name)
+  }
+
   return (
-    <main className="desk" id="desk">
-      <div className="desk-bar">
+    <main className="desk" id={practice ? undefined : 'desk'}>
+      <div className="desk-bar" {...part('bar')}>
         <p className="desk-name">The Dalal Street Post</p>
         <p className="desk-date">
           <span>{shortDate.format(dateOfDay(day))}</span>
@@ -77,84 +98,102 @@ export function Desk({ round, onReadResult }: { round: RoundControls; onReadResu
 
       <div className="desk-columns">
         <div className="shares">
-          <h2>Share prices</h2>
-          {stocks.map((item) => {
-            const owned = portfolio.holdings[item.symbol]?.quantity
-            const chosen = item.symbol === symbol
-            return (
-              <Fragment key={item.symbol}>
-                <button className="share" aria-pressed={chosen} onClick={() => setSymbol(item.symbol)}>
-                  <span className="share-name">{item.name}</span>
-                  <span className="share-price">
-                    <RollingNumber text={formatNumber(market.prices[item.symbol])} />
-                  </span>
-                  <span className="share-sector">
-                    {item.sector}
-                    {owned && `, you own ${owned}`}
-                  </span>
-                  <Change percent={moveOf(item.symbol)} />
-                </button>
-                {chosen && (
-                  <p className="share-more">
-                    <CompanyLink symbol={item.symbol} onOpen={round.pause}>
-                      Read about {item.name}
-                    </CompanyLink>
-                  </p>
-                )}
-              </Fragment>
-            )
-          })}
+          <div className="share-list" {...part('shares')}>
+            <h2>Share prices</h2>
+            {stocks.map((item) => {
+              const owned = portfolio.holdings[item.symbol]?.quantity
+              const chosen = item.symbol === symbol && guide?.chosen !== false
+              return (
+                <Fragment key={item.symbol}>
+                  <button className="share" aria-pressed={chosen} onClick={() => choose(item.symbol)}>
+                    <span className="share-name">{item.name}</span>
+                    <span className="share-price">
+                      <RollingNumber text={formatNumber(market.prices[item.symbol])} />
+                    </span>
+                    <span className="share-sector">
+                      {item.sector}
+                      {owned && `, you own ${owned}`}
+                    </span>
+                    <Change percent={moveOf(item.symbol)} />
+                  </button>
+                  {/* The practice run has no company pages, because they belong to the real round. */}
+                  {chosen && !practice && (
+                    <p className="share-more">
+                      <CompanyLink
+                        symbol={item.symbol}
+                        onOpen={() => {
+                          round.pause()
+                          guide?.onRead?.()
+                        }}
+                      >
+                        Read about {item.name}
+                      </CompanyLink>
+                    </p>
+                  )}
+                </Fragment>
+              )
+            })}
+          </div>
           <TradeHistory portfolio={portfolio} firstDay={opening.day} />
         </div>
 
         <section className="lead" aria-label="News and chart">
-          <LeadStory round={round} news={news} />
-          <div className="chart-title">
-            <h2>{stock.name}</h2>
-            <p>
-              <RollingNumber text={formatRupees(market.prices[symbol])} /> <Change percent={moveOf(symbol)} />
+          <div {...part('story')}>
+            <LeadStory round={round} news={news} links={!practice} />
+          </div>
+          <div {...part('chart')}>
+            <div className="chart-title">
+              <h2>{stock.name}</h2>
+              <p>
+                <RollingNumber text={formatRupees(market.prices[symbol])} /> <Change percent={moveOf(symbol)} />
+              </p>
+            </div>
+            {/* A new key when trading starts, so the chart changes over to the round by itself. */}
+            <ShareChart
+              key={started ? 'round' : 'history'}
+              name={stock.name}
+              closes={closes[symbol]}
+              round={
+                started
+                  ? {
+                      change: sinceStart.at(-1)!,
+                      chart: (
+                        <PriceChart
+                          values={sinceStart}
+                          newsTicks={news.map((story) => story.day - opening.day)}
+                          label={`${stock.name} has changed by ${formatPercent(sinceStart.at(-1)!)} since the start`}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
+            />
+            <p className="chart-foot">
+              <span>
+                {started ? 'Your round opened at' : 'Last closing price'} {formatRupees(opening.prices[symbol])}
+              </span>
+              <span>{shortDate.format(dateOfDay(opening.day))}</span>
             </p>
           </div>
-          {/* A new key when trading starts, so the chart changes over to the round by itself. */}
-          <ShareChart
-            key={started ? 'round' : 'history'}
-            name={stock.name}
-            closes={closes[symbol]}
-            round={
-              started
-                ? {
-                    change: sinceStart.at(-1)!,
-                    chart: (
-                      <PriceChart
-                        values={sinceStart}
-                        newsTicks={news.map((story) => story.day - opening.day)}
-                        label={`${stock.name} has changed by ${formatPercent(sinceStart.at(-1)!)} since the start`}
-                      />
-                    ),
-                  }
-                : undefined
-            }
-          />
-          <p className="chart-foot">
-            <span>
-              {started ? 'Your round opened at' : 'Last closing price'} {formatRupees(opening.prices[symbol])}
-            </span>
-            <span>{shortDate.format(dateOfDay(opening.day))}</span>
-          </p>
         </section>
 
         <section className="order" aria-label="Your money and trades">
-          <h2>Your money</h2>
-          <Money round={round} />
-          <OrderForm
-            key={symbol}
-            symbol={symbol}
-            name={stock.name}
-            price={market.prices[symbol]}
-            holding={portfolio.holdings[symbol]}
-            dividends={getDividends(portfolio, symbol)}
-            round={round}
-          />
+          <div {...part('money')}>
+            <h2>Your money</h2>
+            <Money round={round} />
+          </div>
+          <div {...part('order')}>
+            <OrderForm
+              key={symbol}
+              symbol={symbol}
+              name={stock.name}
+              price={market.prices[symbol]}
+              holding={portfolio.holdings[symbol]}
+              dividends={getDividends(portfolio, symbol)}
+              startQuantity={practice ? practiceQuantity(market.prices[symbol]) : 10}
+              round={round}
+            />
+          </div>
         </section>
       </div>
     </main>
@@ -188,7 +227,7 @@ function Profit({ amount }: { amount: number }) {
 }
 
 // The newest story. Bigger news gets bigger type.
-function LeadStory({ round, news }: { round: RoundControls; news: Story[] }) {
+function LeadStory({ round, news, links }: { round: RoundControls; news: Story[]; links: boolean }) {
   const { over, shutForResults, game } = round
   const { market } = game
 
@@ -233,7 +272,7 @@ function LeadStory({ round, news }: { round: RoundControls; news: Story[] }) {
         <ul className="story-more">
           {more.map((story) => (
             <li key={story.headline}>
-              {story.isResult ? (
+              {story.isResult && links ? (
                 <CompanyLink symbol={story.name!} onOpen={round.pause}>
                   {story.headline}
                 </CompanyLink>
@@ -312,11 +351,13 @@ interface OrderFormProps {
   price: number
   holding: Holding | undefined
   dividends: number // rupees this company has paid the player in this round
+  startQuantity: number // the number of shares already filled in
   round: RoundControls
 }
 
-function OrderForm({ symbol, name, price, holding, dividends, round }: OrderFormProps) {
-  const [text, setText] = useState('10')
+function OrderForm({ symbol, name, price, holding, dividends, startQuantity, round }: OrderFormProps) {
+  const inputId = useId()
+  const [text, setText] = useState(String(startQuantity))
   const quantity = text.trim() === '' ? NaN : Number(text)
   const value = quantity > 0 ? quantity * price : 0
 
@@ -334,9 +375,9 @@ function OrderForm({ symbol, name, price, holding, dividends, round }: OrderForm
           'You own no shares'
         )}
       </p>
-      <label htmlFor="quantity">Number of shares</label>
+      <label htmlFor={inputId}>Number of shares</label>
       <input
-        id="quantity"
+        id={inputId}
         inputMode="numeric"
         autoComplete="off"
         value={text}

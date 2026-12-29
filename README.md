@@ -8,6 +8,8 @@ It is a simplified model for learning. It isn't investment advice, and it can't 
 
 ## How a round works
 
+First-time visitors can start with a short guided practice run on the real trading desk.
+
 1. **Read first.** Each company has its own page with a price chart, ratios, news, dividends, and results and annual reports you can open.
 2. **Trade.** Press play and each second is one trading day, or up to five days at the fastest speed. Every buy and sell costs a 0.1% fee.
 3. **React to news.** Results, dividends and news arrive as the days pass. The clock stops when results come out, so there is time to read them.

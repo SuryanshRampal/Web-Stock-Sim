@@ -1,0 +1,4 @@
+// The steps of the guide on a company's page, in order. Each has the same name as the part
+// of the page it points at.
+export const readingSteps = ['risk', 'pay', 'get', 'results', 'reports', 'events', 'decide'] as const
+export type ReadingStep = (typeof readingSteps)[number]

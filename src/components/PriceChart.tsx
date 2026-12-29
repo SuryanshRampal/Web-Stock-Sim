@@ -1,7 +1,7 @@
 // The price chart. The full width is the whole round, so the empty part on the
 // right shows how much time is left.
 
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { ROUND_LENGTH } from '../engine/market.ts'
 import './PriceChart.css'
 
@@ -22,7 +22,9 @@ export function PriceChart({ values, newsTicks, label }: Props) {
   // values, so new ticks glide in and changing stock bends one line into another.
   const shown = useRef({ points: [0], low: -2, high: 2 })
 
-  useEffect(() => {
+  // A layout effect stops at the same moment the chart is taken away. A normal one stops a
+  // little later, and could still try to draw on a chart that is gone.
+  useLayoutEffect(() => {
     const box = boxRef.current!
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     let frame = 0

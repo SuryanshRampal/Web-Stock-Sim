@@ -6,6 +6,7 @@ import { Change } from '../components/Change.tsx'
 import { ReportReader } from '../components/ReportReader.tsx'
 import { ShareChart } from '../components/ShareChart.tsx'
 import { looks } from '../data/looks.ts'
+import { readingSteps, type ReadingStep } from '../data/readingSteps.ts'
 import { DAYS_PER_QUARTER, dateOfDay } from '../engine/calendar.ts'
 import { comingEvents, pastEvents, pastNews, type CompanyEvent } from '../engine/companyNews.ts'
 import type { Company, Kind } from '../engine/company.ts'
@@ -17,7 +18,9 @@ import { isWeekend, worldOn } from '../engine/today.ts'
 import type { World } from '../engine/world.ts'
 import { annualFile, resultsFile, type CompanyFile } from '../files/companyFiles.ts'
 import { annualName, crore, quarterName, rupees, type Look } from '../files/pages.ts'
+import { hasSeen, rememberSeen } from '../seenGuides.ts'
 import type { RoundControls } from '../useRound.ts'
+import { CompanyGuide } from './CompanyGuide.tsx'
 import './CompanyPage.css'
 
 const fullDate = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -33,6 +36,8 @@ const sections = [
 ]
 const goTo = (id: string) => document.getElementById(id)!.scrollIntoView()
 
+const LOOK_FIRST = 700 // milliseconds to see the page before the guide opens by itself
+
 export function CompanyPage({ symbol, round }: { symbol: string; round: RoundControls }) {
   const { market } = round.game
   const world = worldOn(market.game, getDay(market))
@@ -42,17 +47,33 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
   const company = world.now.companies[position]
   const share = world.market.shares[position]
   const facts = shareRatios(world, symbol)
+  const others = otherCompanies(world, company.kind)
+
+  // The guide opens by itself on the first visit to a company, and from a button after that.
+  const [step, setStep] = useState<ReadingStep | null>(null)
+  const guided = step !== null
+  useEffect(() => {
+    if (hasSeen('reading')) return
+    const timer = setTimeout(() => setStep(readingSteps[0]), LOOK_FIRST)
+    return () => clearTimeout(timer)
+  }, [])
+  function closeGuide() {
+    rememberSeen('reading')
+    setStep(null)
+  }
+  // Names a part, and switches it off while the guide is pointing somewhere else.
+  const part = (name: string): Part => ({ 'data-part': name, inert: guided && step !== name })
 
   const reading = file !== null
   useEffect(() => {
     function jump(event: KeyboardEvent) {
-      if (reading || event.metaKey || event.ctrlKey || event.altKey) return
+      if (reading || guided || event.metaKey || event.ctrlKey || event.altKey) return
       const section = sections.find(({ key }) => key === event.key.toUpperCase())
       if (section) goTo(section.id)
     }
     window.addEventListener('keydown', jump)
     return () => window.removeEventListener('keydown', jump)
-  }, [reading])
+  }, [reading, guided])
 
   // A file is only written when somebody opens it.
   const { economy } = world.now
@@ -62,19 +83,24 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
   }
 
   return (
-    <div className="company">
-      <header className="company-bar">
+    <div className={`company ${guided ? 'guided' : ''}`}>
+      <header className="company-bar" inert={guided}>
         <a className="company-paper" href="#">
           The Dalal Street Post
         </a>
-        <p>Simulated company, for learning only</p>
+        <p>
+          Simulated company, for learning only.{' '}
+          <button className="company-link" onClick={() => setStep(readingSteps[0])}>
+            Guide me
+          </button>
+        </p>
         <a className="company-back" href="#desk">
           Back to trading
         </a>
       </header>
 
       <main>
-        <div className="company-title" id="price">
+        <div className="company-title" id="price" {...part('decide')}>
           <h1>{company.name}</h1>
           <div className="company-price">
             <p>
@@ -84,7 +110,7 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
           </div>
         </div>
 
-        <nav className="company-nav" aria-label="Parts of this page">
+        <nav className="company-nav" aria-label="Parts of this page" inert={guided}>
           {sections.map(({ id, name, key }) => (
             <button key={id} aria-keyshortcuts={key} onClick={() => goTo(id)}>
               {name} <kbd>{key}</kbd>
@@ -93,18 +119,20 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
         </nav>
 
         <section className="company-columns" aria-label="Share price">
-          <ShareChart name={company.name} closes={share.prices} />
-          <Facts facts={facts} />
+          <div {...part('chart')}>
+            <ShareChart name={company.name} closes={share.prices} />
+          </div>
+          <Facts facts={facts} part={part('risk')} />
         </section>
 
         <section id="fundamentals" aria-labelledby="fundamentals-title">
           <h2 className="company-heading" id="fundamentals-title">
             Fundamentals
           </h2>
-          <Ratios facts={facts} others={otherCompanies(world, company.kind)} />
+          <Ratios facts={facts} others={others} payPart={part('pay')} getPart={part('get')} />
           <div className="company-columns">
-            <Results company={company} share={share} />
-            <Files company={company} open={open} />
+            <Results company={company} share={share} part={part('results')} />
+            <Files company={company} open={open} part={part('reports')} />
           </div>
           <OwnersList company={company} />
         </section>
@@ -114,8 +142,8 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
             Events
           </h2>
           <div className="company-halves">
-            <EventTable title="Coming up" events={comingEvents(world, symbol)} />
-            <EventTable title="Already happened" events={pastEvents(world, symbol)} open={open} />
+            <EventTable title="Coming up" events={comingEvents(world, symbol)} part={part('events')} />
+            <EventTable title="Already happened" events={pastEvents(world, symbol)} open={open} part={part('past events')} />
           </div>
         </section>
 
@@ -127,9 +155,32 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
         </section>
       </main>
 
+      {step && (
+        <CompanyGuide
+          step={step}
+          onStep={setStep}
+          company={company}
+          share={share}
+          facts={facts}
+          others={others}
+          othersName={otherNames[company.kind]}
+          world={world}
+          onClose={closeGuide}
+          onDone={() => {
+            closeGuide()
+            window.location.hash = 'desk'
+          }}
+        />
+      )}
       {file && <ReportReader file={file} onClose={() => setFile(null)} />}
     </div>
   )
+}
+
+// What the guide needs on a part of the page.
+interface Part {
+  'data-part': string
+  inert: boolean
 }
 
 // Says which price this is, and whether the market is open. In the game, the market is
@@ -173,10 +224,10 @@ const nameOf = (quarter: number) => quarterName(quarter).replace('-', ' ')
 
 // ---------- Under the chart ----------
 
-function Facts({ facts }: { facts: ShareRatios }) {
+function Facts({ facts, part }: { facts: ShareRatios; part: Part }) {
   const { low, high, price, marketValue, beta, oil } = facts
   return (
-    <dl className="company-facts">
+    <dl className="company-facts" {...part}>
       <div>
         <dt>Lowest and highest in a year</dt>
         <dd>
@@ -217,12 +268,12 @@ function Facts({ facts }: { facts: ShareRatios }) {
 
 // ---------- The company's files ----------
 
-function Files({ company, open }: { company: Company; open: OpenFile }) {
+function Files({ company, open, part }: { company: Company; open: OpenFile; part: Part }) {
   const look = looks[company.symbol]
   const year = newestYear(company)
   const quarters = Array.from({ length: 8 }, (_, i) => company.quarters.length - 1 - i)
   return (
-    <div className="company-files">
+    <div className="company-files" {...part}>
       <h3>The company’s own reports</h3>
       <button className="company-cover" style={{ background: look.colour }} onClick={() => open.annual(year)}>
         <Mark look={look} />
@@ -334,7 +385,7 @@ function ratiosOfKind(strengths: ShareRatios['strengths'], others: Others): Rati
   }
 }
 
-function Ratios({ facts, others }: { facts: ShareRatios; others: Others }) {
+function Ratios({ facts, others, payPart, getPart }: { facts: ShareRatios; others: Others; payPart: Part; getPart: Part }) {
   const { strengths } = facts
   const othersName = otherNames[strengths.kind]
   const pay: Ratio[] = [
@@ -372,8 +423,8 @@ function Ratios({ facts, others }: { facts: ShareRatios; others: Others }) {
   ]
   return (
     <div className="company-ratios">
-      <RatioTable title="What you pay" ratios={pay} othersName={othersName} />
-      <RatioTable title="What you get" ratios={get} othersName={othersName} />
+      <RatioTable title="What you pay" ratios={pay} othersName={othersName} part={payPart} />
+      <RatioTable title="What you get" ratios={get} othersName={othersName} part={getPart} />
       <p className="company-note">
         Earnings were ₹{rupees(facts.eps)} a share in the last year (EPS), and the company’s own money is ₹{rupees(facts.bookValue)} a
         share (book value). “{othersName}” is the average of six more {otherWords[strengths.kind]}.
@@ -382,9 +433,9 @@ function Ratios({ facts, others }: { facts: ShareRatios; others: Others }) {
   )
 }
 
-function RatioTable({ title, ratios, othersName }: { title: string; ratios: Ratio[]; othersName: string }) {
+function RatioTable({ title, ratios, othersName, part }: { title: string; ratios: Ratio[]; othersName: string; part: Part }) {
   return (
-    <table>
+    <table {...part}>
       <caption>{title}</caption>
       <thead>
         <tr>
@@ -411,11 +462,11 @@ function RatioTable({ title, ratios, othersName }: { title: string; ratios: Rati
 
 // ---------- Results against forecasts ----------
 
-function Results({ company, share }: { company: Company; share: Share }) {
+function Results({ company, share, part }: { company: Company; share: Share; part: Part }) {
   const next = company.quarters.length // the quarter that isn't over yet
   const shown = Array.from({ length: 6 }, (_, i) => next - 1 - i)
   return (
-    <div className="company-results">
+    <div className="company-results" {...part}>
       <h3>Profit, and what analysts expected</h3>
       <p className="company-note">
         The price already includes what people expect. Results can beat last year and still disappoint.
@@ -501,9 +552,9 @@ function OwnersList({ company }: { company: Company }) {
 // ---------- Events ----------
 
 // Only events that have already happened come with a way to open their reports.
-function EventTable({ title, events, open }: { title: string; events: CompanyEvent[]; open?: OpenFile }) {
+function EventTable({ title, events, open, part }: { title: string; events: CompanyEvent[]; open?: OpenFile; part: Part }) {
   return (
-    <div>
+    <div {...part}>
       <h3>{title}</h3>
       <ul className="company-list">
         {events.map((event) => (

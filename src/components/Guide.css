@@ -1,0 +1,205 @@
+/* A guide: a blurred sheet with a window in it, and a dark note that says what to do. */
+
+/* Spare room at the end, so the last part of a page can still move up above the note on a phone. */
+.guide-room {
+  height: 60svh;
+}
+
+/* On the way out, the page comes back into focus. */
+.guide.leaving > * {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+/* ---------- The spotlight ---------- */
+
+/* useSpotlight.ts cuts a window out of this sheet. */
+.guide-sheet {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  background: color-mix(in srgb, var(--paper) 45%, transparent);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  animation: appear 0.6s 0.35s ease backwards;
+}
+
+.guide-ring {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  pointer-events: none;
+  animation: appear 0.6s 0.35s ease backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- The note ---------- */
+
+.guide-note {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  width: min(20rem, calc(100vw - 2rem));
+  touch-action: pan-y;
+  user-select: none;
+  animation: appear 0.5s 0.5s ease backwards;
+}
+
+.guide-card {
+  padding: 1rem 1.25rem 1.25rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  translate: var(--pull, 0) 0;
+  /* Goes a little too far and comes back, like a spring. */
+  transition: translate 0.55s cubic-bezier(0.25, 1.6, 0.4, 1);
+}
+
+[data-pulling] .guide-card {
+  transition: none;
+}
+
+.guide-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.guide-count {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.guide-bars {
+  display: flex;
+  gap: 3px;
+}
+
+.guide-bars i {
+  width: 14px;
+  height: 3px;
+  background: color-mix(in srgb, var(--paper) 30%, transparent);
+  transition: background 0.4s;
+}
+
+.guide-bars .done {
+  background: var(--paper);
+}
+
+/* The old and new words share one place while they change over. */
+.guide-words {
+  position: relative;
+  transition: height 0.45s var(--smooth);
+}
+
+.guide-words > .new {
+  outline: none;
+  animation: focus-in 0.5s 0.12s ease backwards;
+}
+
+.guide-words > .old {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  animation: focus-out 0.3s ease;
+}
+
+@keyframes focus-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+@keyframes focus-out {
+  from {
+    opacity: 1;
+    filter: none;
+  }
+  to {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+.guide-words h2 {
+  font: 500 1.5rem / 1.15 var(--serif);
+  letter-spacing: -0.015em;
+}
+
+.guide-words p {
+  margin-top: 0.5rem;
+  line-height: 1.5;
+}
+
+/* Big enough to hit without aiming. */
+.guide-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.guide-note button {
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--paper);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: scale 0.2s var(--smooth);
+}
+
+.guide-note button:active {
+  scale: 0.97;
+}
+
+.guide-note button.guide-quiet {
+  padding: 0 0.75rem;
+  border-color: transparent;
+  background: none;
+  color: var(--paper);
+  font-weight: 400;
+}
+
+.guide-top button.guide-quiet {
+  min-height: 2.75rem;
+  margin-right: -0.75rem;
+  font-size: 0.875rem;
+}
+
+.guide-note button:focus-visible {
+  outline-color: var(--paper);
+}
+
+@media (max-width: 800px) {
+  .guide-note {
+    width: calc(100vw - 2rem);
+  }
+}
+
+.guide-words ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  line-height: 1.5;
+}
+
+.guide-words li + li {
+  margin-top: 0.25rem;
+}
