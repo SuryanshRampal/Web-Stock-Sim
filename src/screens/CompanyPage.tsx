@@ -3,13 +3,16 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { Change } from '../components/Change.tsx'
+import { PageBar } from '../components/PageBar.tsx'
 import { ReportReader } from '../components/ReportReader.tsx'
 import { ShareChart } from '../components/ShareChart.tsx'
+import { kindNames } from '../data/kindNames.ts'
 import { looks } from '../data/looks.ts'
 import { readingSteps, type ReadingStep } from '../data/readingSteps.ts'
+import { closestTo } from '../data/stocks.ts'
 import { DAYS_PER_QUARTER, dateOfDay } from '../engine/calendar.ts'
-import { comingEvents, pastEvents, pastNews, type CompanyEvent } from '../engine/companyNews.ts'
-import type { Company, Kind } from '../engine/company.ts'
+import { comingEvents, pastEvents, pastNews, shortName, SURPRISES_SHOWN, type CompanyEvent } from '../engine/companyNews.ts'
+import type { Company } from '../engine/company.ts'
 import type { Owners } from '../engine/owners.ts'
 import type { Share } from '../engine/shareMarket.ts'
 import { otherCompanies, shareRatios, type ShareRatios } from '../engine/shareRatios.ts'
@@ -19,7 +22,9 @@ import type { World } from '../engine/world.ts'
 import { annualFile, resultsFile, type CompanyFile } from '../files/companyFiles.ts'
 import { annualName, crore, quarterName, rupees, type Look } from '../files/pages.ts'
 import { hasSeen, rememberSeen } from '../seenGuides.ts'
+import { usePageGuide, type Part } from '../usePageGuide.ts'
 import type { RoundControls } from '../useRound.ts'
+import { AskToCompare } from './AskToCompare.tsx'
 import { CompanyGuide } from './CompanyGuide.tsx'
 import './CompanyPage.css'
 
@@ -36,8 +41,6 @@ const sections = [
 ]
 const goTo = (id: string) => document.getElementById(id)!.scrollIntoView()
 
-const LOOK_FIRST = 700 // milliseconds to see the page before the guide opens by itself
-
 export function CompanyPage({ symbol, round }: { symbol: string; round: RoundControls }) {
   const { market } = round.game
   const world = worldOn(market.game, getDay(market))
@@ -48,21 +51,25 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
   const share = world.market.shares[position]
   const facts = shareRatios(world, symbol)
   const others = otherCompanies(world, company.kind)
+  const closest = closestTo(symbol)
+  const compareLink = `#compare/${symbol}/${closest.symbol}`
 
-  // The guide opens by itself on the first visit to a company, and from a button after that.
-  const [step, setStep] = useState<ReadingStep | null>(null)
-  const guided = step !== null
-  useEffect(() => {
-    if (hasSeen('reading')) return
-    const timer = setTimeout(() => setStep(readingSteps[0]), LOOK_FIRST)
-    return () => clearTimeout(timer)
-  }, [])
-  function closeGuide() {
-    rememberSeen('reading')
-    setStep(null)
+  // The first visit opens the reading guide, which ends by offering to compare. Someone who
+  // has closed that guide before is asked about comparing instead, once.
+  const [returning] = useState(() => hasSeen('reading'))
+  const { step, guided, setStep, close: closeGuide, part } = usePageGuide<ReadingStep | 'compare'>(
+    returning ? 'asking' : 'reading',
+    returning ? 'compare' : readingSteps[0],
+  )
+  // Nobody needs to be asked after they have been offered it, or have found the link.
+  function closeOffer() {
+    if (guided) closeGuide()
+    rememberSeen('asking')
   }
-  // Names a part, and switches it off while the guide is pointing somewhere else.
-  const part = (name: string): Part => ({ 'data-part': name, inert: guided && step !== name })
+  function compareNow() {
+    closeOffer()
+    window.location.hash = compareLink
+  }
 
   const reading = file !== null
   useEffect(() => {
@@ -84,29 +91,19 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
 
   return (
     <div className={`company ${guided ? 'guided' : ''}`}>
-      <header className="company-bar" inert={guided}>
-        <a className="company-paper" href="#">
-          The Dalal Street Post
-        </a>
-        <p>
-          Simulated company, for learning only.{' '}
-          <button className="company-link" onClick={() => setStep(readingSteps[0])}>
-            Guide me
-          </button>
-        </p>
-        <a className="company-back" href="#desk">
-          Back to trading
-        </a>
-      </header>
+      <PageBar about="Simulated company" guided={guided} onGuide={() => setStep(readingSteps[0])} />
 
       <main>
-        <div className="company-title" id="price" {...part('decide')}>
+        <div className="company-title" id="price" {...part('decide')} inert={guided && step !== 'decide' && step !== 'compare'}>
           <h1>{company.name}</h1>
           <div className="company-price">
             <p>
               ₹{rupees(facts.price)} <Change percent={facts.change} />
             </p>
             <PriceStatus round={round} />
+            <a className="company-link" href={compareLink} data-part="compare" onClick={closeOffer}>
+              Compare with {closest.name}
+            </a>
           </div>
         </div>
 
@@ -155,7 +152,8 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
         </section>
       </main>
 
-      {step && (
+      {step === 'compare' && <AskToCompare name={shortName(company)} closest={shortName(closest)} onCompare={compareNow} onClose={closeOffer} />}
+      {step && step !== 'compare' && (
         <CompanyGuide
           step={step}
           onStep={setStep}
@@ -163,24 +161,16 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
           share={share}
           facts={facts}
           others={others}
-          othersName={otherNames[company.kind]}
+          othersName={`Other ${kindNames[company.kind]}`}
           world={world}
-          onClose={closeGuide}
-          onDone={() => {
-            closeGuide()
-            window.location.hash = 'desk'
-          }}
+          onClose={step === 'decide' ? closeOffer : closeGuide}
+          closest={closest.name}
+          onDone={compareNow}
         />
       )}
       {file && <ReportReader file={file} onClose={() => setFile(null)} />}
     </div>
   )
-}
-
-// What the guide needs on a part of the page.
-interface Part {
-  'data-part': string
-  inert: boolean
 }
 
 // Says which price this is, and whether the market is open. In the game, the market is
@@ -314,16 +304,6 @@ const percent = (value: number) => `${value.toFixed(2)}%`
 // What each kind of news moved.
 const whatMoved = { company: 'Its share price', sector: 'Medicine shares', market: 'The whole market' }
 
-// What to call the companies it is compared with.
-const otherNames: Record<Kind, string> = {
-  bank: 'Other banks', it: 'Other IT companies', group: 'Other big groups', oil: 'Other oil producers',
-  pharma: 'Other medicine companies',
-}
-const otherWords: Record<Kind, string> = {
-  bank: 'simulated banks', it: 'simulated IT companies', group: 'simulated big groups', oil: 'simulated oil producers',
-  pharma: 'simulated medicine companies',
-}
-
 type Others = ReturnType<typeof otherCompanies>
 
 // The two ratios that matter most for this kind of company.
@@ -387,7 +367,7 @@ function ratiosOfKind(strengths: ShareRatios['strengths'], others: Others): Rati
 
 function Ratios({ facts, others, payPart, getPart }: { facts: ShareRatios; others: Others; payPart: Part; getPart: Part }) {
   const { strengths } = facts
-  const othersName = otherNames[strengths.kind]
+  const othersName = `Other ${kindNames[strengths.kind]}`
   const pay: Ratio[] = [
     {
       name: 'Price to earnings (P/E)',
@@ -427,7 +407,7 @@ function Ratios({ facts, others, payPart, getPart }: { facts: ShareRatios; other
       <RatioTable title="What you get" ratios={get} othersName={othersName} part={getPart} />
       <p className="company-note">
         Earnings were ₹{rupees(facts.eps)} a share in the last year (EPS), and the company’s own money is ₹{rupees(facts.bookValue)} a
-        share (book value). “{othersName}” is the average of six more {otherWords[strengths.kind]}.
+        share (book value). “{othersName}” is the average of six more simulated {kindNames[strengths.kind]}.
       </p>
     </div>
   )
@@ -464,7 +444,7 @@ function RatioTable({ title, ratios, othersName, part }: { title: string; ratios
 
 function Results({ company, share, part }: { company: Company; share: Share; part: Part }) {
   const next = company.quarters.length // the quarter that isn't over yet
-  const shown = Array.from({ length: 6 }, (_, i) => next - 1 - i)
+  const shown = Array.from({ length: SURPRISES_SHOWN }, (_, i) => next - 1 - i)
   return (
     <div className="company-results" {...part}>
       <h3>Profit, and what analysts expected</h3>

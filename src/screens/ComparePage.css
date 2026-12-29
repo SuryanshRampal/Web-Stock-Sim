@@ -1,0 +1,181 @@
+/* The questions are on the left, and each company has its own column. */
+.compare-pair,
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 2.5rem;
+}
+
+.compare-pair {
+  align-items: end;
+  padding: 2.25rem 0 1.5rem;
+}
+
+.compare-title h1 {
+  font: 400 clamp(2.5rem, 5vw, 4.5rem) / 0.95 var(--serif);
+  letter-spacing: -0.04em;
+}
+
+.compare-title p {
+  margin-top: 0.75rem;
+}
+
+/* ---------- The two companies ---------- */
+
+.compare-side {
+  font-size: 0.9375rem;
+}
+
+.compare-select {
+  position: relative;
+  display: block;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--ink);
+}
+
+.compare-select select {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 1.5rem 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  appearance: none;
+  text-overflow: ellipsis;
+  font: 400 clamp(1.25rem, 2.4vw, 2rem) / 1.2 var(--serif);
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+/* The lists that drop down can't show the page's colours in every browser. */
+.compare-select option {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem var(--sans);
+}
+
+.compare-select::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--ink);
+  border-width: 0 1.5px 1.5px 0;
+  translate: 0 -70%;
+  rotate: 45deg;
+  pointer-events: none;
+}
+
+/* ---------- Questions ---------- */
+
+.compare-row {
+  grid-template-areas: 'question first second' 'meaning first second';
+  grid-template-rows: auto 1fr;
+  padding: 1.5rem 0 1.75rem;
+  border-top: 1px solid var(--ink);
+}
+
+.compare-row.with-chart {
+  grid-template-areas: 'question first second' 'meaning first second' '. chart chart';
+  grid-template-rows: auto 1fr auto;
+}
+
+.compare-row h2 {
+  grid-area: question;
+  font: 500 1.625rem / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.compare-answer {
+  grid-area: first;
+}
+
+.compare-answer + .compare-answer {
+  grid-area: second;
+}
+
+.compare-meaning {
+  grid-area: meaning;
+  max-width: 26rem;
+  margin-top: 0.6rem;
+}
+
+.compare-row .rupee-chart {
+  grid-area: chart;
+}
+
+.compare-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.compare-value {
+  margin: 0.1rem 0 0.2rem;
+  font: 500 2rem / 1.15 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+/* A piece of the line in the chart, to show which company it belongs to. */
+.compare-name.line::before {
+  content: '';
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 0.5rem;
+  border-top: 2.5px solid var(--ink);
+  vertical-align: middle;
+}
+
+.compare-name.second::before {
+  border-color: color-mix(in srgb, var(--ink) 52%, var(--paper));
+}
+
+@media (max-width: 800px) {
+  .compare-pair,
+  .compare-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.25rem;
+  }
+
+  .compare-pair {
+    align-items: start;
+    row-gap: 1.25rem;
+    padding: 1.5rem 0;
+  }
+
+  .compare-title {
+    grid-column: 1 / -1;
+  }
+
+  .compare-row {
+    grid-template-areas: 'question question' 'first second' 'meaning meaning';
+    grid-template-rows: none;
+    row-gap: 0.75rem;
+  }
+
+  .compare-row.with-chart {
+    grid-template-rows: none;
+    grid-template-areas: 'question question' 'first second' 'chart chart' 'meaning meaning';
+  }
+
+  .compare-row .rupee-chart {
+    margin-top: -0.5rem;
+  }
+
+  /* One line each, so the two numbers stay level. */
+  .compare-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .compare-value {
+    font-size: 1.625rem;
+  }
+
+  .compare-meaning {
+    margin-top: 0;
+  }
+}

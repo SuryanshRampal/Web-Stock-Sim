@@ -19,3 +19,9 @@ export const stocks: Stock[] = [
   { symbol: 'SUNOPHARMA', name: 'Suno Pharma', sector: 'Pharma' },
   { symbol: 'CYPLA', name: 'Cypla', sector: 'Pharma' },
 ]
+
+// The other company in the same line of business, which is the fairest one to compare with.
+export function closestTo(symbol: string): Stock {
+  const { sector } = stocks.find((stock) => stock.symbol === symbol)!
+  return stocks.find((stock) => stock.sector === sector && stock.symbol !== symbol)!
+}

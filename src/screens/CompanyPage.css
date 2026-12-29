@@ -104,6 +104,13 @@
   letter-spacing: 0;
 }
 
+/* The space above keeps the date out of the guide's window. */
+.company-price .company-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--ink);
+}
+
 .company-price .company-status {
   color: var(--ink);
   font-weight: 600;
@@ -308,6 +315,7 @@
   padding: 0.6rem 0;
   border: 0;
   background: none;
+  color: inherit;
   text-align: left;
   font-size: 0.9375rem;
   text-decoration: underline;

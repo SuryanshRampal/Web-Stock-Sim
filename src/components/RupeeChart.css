@@ -1,0 +1,24 @@
+/* The rest of the chart looks the same as ShareChart. */
+.rupee-chart {
+  --second: color-mix(in srgb, var(--ink) 52%, var(--paper));
+}
+
+.rupee-chart .share-chart-area {
+  height: clamp(13rem, 32vh, 18rem);
+}
+
+.share-chart-path.second {
+  stroke: var(--second);
+}
+
+.share-chart-dot.second {
+  background: var(--second);
+}
+
+/* Where both of them started, at ₹100. */
+.rupee-chart-start {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 60%, transparent);
+}

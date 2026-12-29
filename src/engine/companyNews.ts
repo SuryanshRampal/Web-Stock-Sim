@@ -3,7 +3,7 @@
 
 import type { MedicineNews, Surprise } from './economy.ts'
 import { DAYS_PER_QUARTER } from './calendar.ts'
-import type { CompanyNews } from './company.ts'
+import type { Company, CompanyNews } from './company.ts'
 import { announcedPayments, type Payment } from './dividends.ts'
 import { formatRupees } from './format.ts'
 import { worldOn } from './today.ts'
@@ -92,12 +92,20 @@ const companyHeadlines: Record<CompanyNews['type'], (name: string) => string> = 
 const ownedBy = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`)
 
 // Headlines use a shorter name.
-const shortName = ({ name }: { name: string }) => name.replace(' Svcs', '')
+export const shortName = ({ name }: { name: string }) => name.replace(' Svcs', '')
 
 // Whether a profit surprised people. Anything within 2% of the forecast is what they expected.
 export function surprise(profit: number, forecast: number): 'beat' | 'missed' | 'as expected' {
   if (profit > forecast * 1.02) return 'beat'
   return profit < forecast * 0.98 ? 'missed' : 'as expected'
+}
+
+export const SURPRISES_SHOWN = 6
+
+// How the last few results compared with the forecasts, newest first.
+export function recentSurprises({ quarters }: Company, forecasts: number[]) {
+  const newest = quarters.length - 1
+  return Array.from({ length: SURPRISES_SHOWN }, (_, i) => surprise(quarters[newest - i].profit, forecasts[newest - i]))
 }
 
 // Compares a profit with last year and with the forecast, in one sentence.

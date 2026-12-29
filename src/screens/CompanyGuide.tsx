@@ -5,14 +5,13 @@ import { Guide } from '../components/Guide.tsx'
 import { readingSteps, type ReadingStep } from '../data/readingSteps.ts'
 import { dateOfDay } from '../engine/calendar.ts'
 import type { Company } from '../engine/company.ts'
-import { comingEvents, surprise } from '../engine/companyNews.ts'
+import { comingEvents, recentSurprises, SURPRISES_SHOWN } from '../engine/companyNews.ts'
 import type { Share } from '../engine/shareMarket.ts'
 import type { otherCompanies, ShareRatios } from '../engine/shareRatios.ts'
 import type { World } from '../engine/world.ts'
 import { rupees } from '../files/pages.ts'
 import { useLeaving } from '../useLeaving.ts'
 
-const RESULTS_SHOWN = 6 // the table on the page shows this many quarters
 const longDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 interface Facts {
@@ -28,10 +27,11 @@ interface Props extends Facts {
   step: ReadingStep
   onStep: (step: ReadingStep) => void
   onClose: () => void // stay on the page
-  onDone: () => void // go back to the desk
+  closest: string // the company to compare it with
+  onDone: () => void // go and compare them
 }
 
-export function CompanyGuide({ step, onStep, onClose, onDone, ...facts }: Props) {
+export function CompanyGuide({ step, onStep, onClose, closest, onDone, ...facts }: Props) {
   const { leaving, leave } = useLeaving()
   const position = readingSteps.indexOf(step)
   const last = step === 'decide'
@@ -44,7 +44,7 @@ export function CompanyGuide({ step, onStep, onClose, onDone, ...facts }: Props)
       number={position + 1}
       total={readingSteps.length}
       leaving={leaving}
-      write={(name) => <Words step={name} {...facts} />}
+      write={(name) => <Words step={name} closest={closest} {...facts} />}
       onNext={last ? undefined : () => onStep(readingSteps[position + 1])}
       onBack={position > 0 && !last ? () => onStep(readingSteps[position - 1]) : undefined}
       onSkip={() => leave(onClose)}
@@ -53,14 +53,14 @@ export function CompanyGuide({ step, onStep, onClose, onDone, ...facts }: Props)
           <button className="guide-quiet" onClick={() => leave(onClose)}>
             Keep reading
           </button>
-          <button onClick={onDone}>Back to trading</button>
+          <button onClick={onDone}>Compare it</button>
         </>
       )}
     />
   )
 }
 
-function Words({ step, company, share, facts, others, othersName, world }: Facts & { step: ReadingStep }) {
+function Words({ step, closest, company, share, facts, others, othersName, world }: Facts & { step: ReadingStep; closest: string }) {
   switch (step) {
     case 'risk': {
       const { beta } = facts
@@ -88,15 +88,13 @@ function Words({ step, company, share, facts, others, othersName, world }: Facts
       </>
     )
     case 'results': {
-      const newest = company.quarters.length - 1
-      const surprises = Array.from({ length: RESULTS_SHOWN }, (_, i) =>
-        surprise(company.quarters[newest - i].profit, share.forecasts[newest - i]))
+      const surprises = recentSurprises(company, share.forecasts)
       const count = (kind: (typeof surprises)[number]) => surprises.filter((item) => item === kind).length
       return (
         <>
           <h2>Did it surprise people?</h2>
           <p>
-            Compare Expected with Profit. Of the last {RESULTS_SHOWN} quarters, {count('beat') || 'none'} went clearly better than expected and{' '}
+            Compare Expected with Profit. Of the last {SURPRISES_SHOWN} quarters, {count('beat') || 'none'} went clearly better than expected and{' '}
             {count('missed') || 'none'} clearly worse. Prices react to the surprise, so a good profit can still disappoint.
           </p>
         </>
@@ -131,7 +129,7 @@ function Words({ step, company, share, facts, others, othersName, world }: Facts
           <li>Is the business doing better or worse?</li>
           <li>What could go wrong, and how much could you lose?</li>
         </ul>
-        <p>Nobody can be sure, so don’t put all your money in one company.</p>
+        <p>It’s hard to judge one company alone. Next, put it beside {closest}.</p>
       </>
     )
   }

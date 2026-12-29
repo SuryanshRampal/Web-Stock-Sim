@@ -1,10 +1,12 @@
 // A share's daily price over a chosen time. Move along it to read any day.
 // The trading desk adds one more choice: the round being played, tick by tick.
 
-import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { dateOfDay } from '../engine/calendar.ts'
 import { DAYS_PER_QUARTER, DAYS_PER_YEAR } from '../engine/calendar.ts'
 import { Change } from './Change.tsx'
+import { gridLines } from './gridLines.ts'
+import { useChartReader } from './useChartReader.ts'
 import './ShareChart.css'
 
 const ranges = [
@@ -29,7 +31,6 @@ interface Props {
 export function ShareChart({ name, closes, round }: Props) {
   const [range, setRange] = useState(ranges[2])
   const [showRound, setShowRound] = useState(round !== undefined)
-  const [pointed, setPointed] = useState<number | null>(null) // the day being read, counted from the left
 
   const first = Math.max(0, closes.length - 1 - range.days)
   const shown = closes.slice(first)
@@ -43,7 +44,7 @@ export function ShareChart({ name, closes, round }: Props) {
   const toY = (price: number) => ((high - price) / (high - low)) * 100
   const path = shown.map((price, i) => `${i ? 'L' : 'M'}${toX(i).toFixed(2)} ${toY(price).toFixed(2)}`).join('')
 
-  const reading = pointed === null ? last : Math.min(pointed, last)
+  const { reading, isReading, slider } = useChartReader(last)
   const resultsDays = shown.map((_, i) => i).filter((i) => (first + i) % DAYS_PER_QUARTER === 0 && i > 0)
   const writeDate = range.days < DAYS_PER_YEAR ? dayAndMonth : monthAndYear
   const dates = [0, 0.25, 0.5, 0.75, 1].map((part) => Math.round(last * part))
@@ -53,37 +54,14 @@ export function ShareChart({ name, closes, round }: Props) {
     setShowRound(false)
   }
 
-  function follow(event: PointerEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect()
-    const part = (event.clientX - box.left) / box.width
-    setPointed(Math.round(Math.min(1, Math.max(0, part)) * last))
-  }
-
-  function moveWithKeys(event: KeyboardEvent) {
-    const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageDown: -20, PageUp: 20 }
-    const step = steps[event.key]
-    if (!step) return
-    event.preventDefault()
-    setPointed(Math.min(last, Math.max(0, reading + step)))
-  }
-
   const readingText = `${rupees(shown[reading])} on ${longDate.format(dateOfDay(first + reading))}`
   const history = (
     <>
       <div
         className="share-chart-area"
-        role="slider"
-        tabIndex={0}
         aria-label={`Price of ${name}, day by day`}
-        aria-valuemin={0}
-        aria-valuemax={last}
-        aria-valuenow={reading}
         aria-valuetext={readingText}
-        onPointerMove={follow}
-        onPointerDown={follow}
-        onPointerLeave={() => setPointed(null)}
-        onKeyDown={moveWithKeys}
-        onBlur={() => setPointed(null)}
+        {...slider}
       >
         {lines.map((price) => (
           <span key={price} className="share-chart-line" style={{ top: `${toY(price)}%` }}>
@@ -96,7 +74,7 @@ export function ShareChart({ name, closes, round }: Props) {
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path className="share-chart-path" d={path} />
         </svg>
-        {pointed !== null && <span className="share-chart-cursor" style={{ left: `${toX(reading)}%` }} />}
+        {isReading && <span className="share-chart-cursor" style={{ left: `${toX(reading)}%` }} />}
         <span className="share-chart-dot" style={{ left: `${toX(reading)}%`, top: `${toY(shown[reading])}%` }} />
       </div>
 
@@ -117,7 +95,7 @@ export function ShareChart({ name, closes, round }: Props) {
             <>
               <Change percent={round.change} /> since your round started
             </>
-          ) : pointed === null ? (
+          ) : !isReading ? (
             <>
               <Change percent={(shown[last] / shown[0] - 1) * 100} /> since {longDate.format(dateOfDay(first))}
             </>
@@ -142,14 +120,4 @@ export function ShareChart({ name, closes, round }: Props) {
       {round && showRound ? <div className="share-chart-round">{round.chart}</div> : history}
     </div>
   )
-}
-
-// Three to six round prices to draw lines at, such as 600, 700 and 800.
-function gridLines(low: number, high: number): number[] {
-  const rough = (high - low) / 4
-  const size = 10 ** Math.floor(Math.log10(rough))
-  const step = size * [1, 2, 5, 10].find((times) => size * times >= rough)!
-  const lines: number[] = []
-  for (let price = Math.ceil(low / step) * step; price <= high; price += step) lines.push(price)
-  return lines
 }

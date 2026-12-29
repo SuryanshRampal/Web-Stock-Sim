@@ -4,8 +4,10 @@
 const names = {
   practice: 'dalal-street-post-practised',
   reading: 'dalal-street-post-read-a-company',
+  asking: 'dalal-street-post-asked-to-compare',
+  comparing: 'dalal-street-post-compared',
 }
-type GuideName = keyof typeof names
+export type GuideName = keyof typeof names
 
 export function hasSeen(guide: GuideName): boolean {
   try {

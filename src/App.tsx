@@ -1,11 +1,12 @@
-// The top-level component. It shows a company's page when the address asks for one, and
-// the trading game otherwise. The game stays in place behind it, so nothing is lost.
+// The top-level component. It shows a company's page or two companies side by side when the
+// address asks for them, and the trading game otherwise. The game stays in place behind it, so nothing is lost.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { stocks } from './data/stocks.ts'
 import { getDay } from './engine/market.ts'
 import { worldOn } from './engine/today.ts'
 import { ChooseGuide } from './screens/ChooseGuide.tsx'
+import { ComparePage } from './screens/ComparePage.tsx'
 import { CompanyPage } from './screens/CompanyPage.tsx'
 import { Desk } from './screens/Desk.tsx'
 import { FrontPage } from './screens/FrontPage.tsx'
@@ -17,30 +18,37 @@ import { useRound, type RoundControls } from './useRound.ts'
 // Long enough to read "The closing bell rings" before the result arrives.
 const BELL_TIME = 1600
 
-// Follows the part of the address after the #, such as #company/HDBCBANK.
+// Follows the part of the address after the #, such as #company/HDBCBANK
+// or #compare/HDBCBANK/ICIDIBANK.
 function watchAddress(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
   return () => window.removeEventListener('hashchange', onChange)
 }
 
+const isStock = (symbol: string | undefined) => stocks.some((stock) => stock.symbol === symbol)
+
 function App() {
   const round = useRound()
   const address = useSyncExternalStore(watchAddress, () => window.location.hash)
-  const [page, symbol] = address.slice(1).split('/')
-  const reading = page === 'company' && stocks.some((stock) => stock.symbol === symbol)
+  const [page, symbol, other] = address.slice(1).split('/')
+  const reading = page === 'company' && isStock(symbol)
+  const comparing = page === 'compare' && isStock(symbol) && isStock(other) && symbol !== other
+  // Choosing another company to compare isn't a new page, so it doesn't scroll.
+  const place = comparing ? 'compare' : address
 
   // Going back to the desk returns to the desk, and anything else starts at the top.
   useEffect(() => {
-    if (address === '#desk') document.getElementById('desk')!.scrollIntoView({ behavior: 'instant' })
+    if (place === '#desk') document.getElementById('desk')!.scrollIntoView({ behavior: 'instant' })
     else window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [address])
+  }, [place])
 
   return (
     <>
-      <div hidden={reading}>
+      <div hidden={reading || comparing}>
         <TradingGame round={round} />
       </div>
       {reading && <CompanyPage key={symbol} symbol={symbol} round={round} />}
+      {comparing && <ComparePage first={symbol} second={other} round={round} />}
     </>
   )
 }

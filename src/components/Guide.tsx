@@ -12,7 +12,7 @@ interface Props<Step extends string> {
   focus: string // the part to keep sharp
   step: Step // a new step brings new words
   number: number // which step it is, out of "total"
-  total: number
+  total: number // a single step doesn't show a count
   leaving: boolean
   write: (step: Step) => ReactNode
   onNext?: () => void // left out when the player has to use the page to go on
@@ -53,21 +53,23 @@ export function Guide<Step extends string>(props: Props<Step>) {
       <div className="guide-ring" ref={ring} aria-hidden="true" />
       <section className="guide-note" ref={note} role="dialog" aria-label={label} {...band}>
         <div className="guide-card">
-          <div className="guide-top">
-            <p className="guide-count">
-              <span className="guide-bars" aria-hidden="true">
-                {Array.from({ length: total }, (_, i) => (
-                  <i key={i} className={i < number ? 'done' : ''} />
-                ))}
-              </span>
-              Step {number} of {total}
-            </p>
-            {!ending && (
-              <button className="guide-quiet" onClick={onSkip}>
-                Skip
-              </button>
-            )}
-          </div>
+          {total > 1 && (
+            <div className="guide-top">
+              <p className="guide-count">
+                <span className="guide-bars" aria-hidden="true">
+                  {Array.from({ length: total }, (_, i) => (
+                    <i key={i} className={i < number ? 'done' : ''} />
+                  ))}
+                </span>
+                Step {number} of {total}
+              </p>
+              {!ending && (
+                <button className="guide-quiet" onClick={onSkip}>
+                  Skip
+                </button>
+              )}
+            </div>
+          )}
           <Crossfade step={step} write={write} />
           {(onNext || onBack || ending) && (
             <div className="guide-buttons">
