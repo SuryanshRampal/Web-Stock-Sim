@@ -62,6 +62,7 @@ function Edition({ time, ...props }: Props & { time: 'day' | 'night' }) {
             ₹10,00,000 of pretend money. Nobody knows what comes next, just like in real life.
           </p>
         )}
+        <p className="save-note">Your round saves by itself, in this browser only.</p>
         <div className="intro-buttons">
           {waiting && (
             <button className="solid" onClick={onContinue}>

@@ -73,6 +73,11 @@
   font: 400 1.1875rem / 1.4 var(--serif);
 }
 
+.save-note {
+  margin-top: 0.75rem;
+  font: 400 0.875rem / 1.4 var(--sans);
+}
+
 .intro-buttons {
   display: grid;
   gap: 0.625rem;
