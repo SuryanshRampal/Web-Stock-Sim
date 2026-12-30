@@ -1,11 +1,12 @@
 // A share's daily price over a chosen time. Move along it to read any day.
 // The trading desk adds one more choice: the round being played, tick by tick.
 
-import { useState, type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { dateOfDay } from '../engine/calendar.ts'
 import { DAYS_PER_QUARTER, DAYS_PER_YEAR } from '../engine/calendar.ts'
 import { Change } from './Change.tsx'
 import { gridLines } from './gridLines.ts'
+import { NewsDay } from './NewsDay.tsx'
 import { useChartReader } from './useChartReader.ts'
 import './ShareChart.css'
 
@@ -26,11 +27,14 @@ interface Props {
   closes: number[] // the closing price on every trading day
   // The chart of the round so far, and its change in percent. It is shown first.
   round?: { chart: ReactNode; change: number }
+  // Days with news, which get a mark under the chart. "explain" says what happened on one of them.
+  news?: { days: number[]; explain: (day: number) => ReactNode }
 }
 
-export function ShareChart({ name, closes, round }: Props) {
+export function ShareChart({ name, closes, round, news }: Props) {
   const [range, setRange] = useState(ranges[2])
   const [showRound, setShowRound] = useState(round !== undefined)
+  const [chosenDay, setChosenDay] = useState<number | null>(null)
 
   const first = Math.max(0, closes.length - 1 - range.days)
   const shown = closes.slice(first)
@@ -48,6 +52,19 @@ export function ShareChart({ name, closes, round }: Props) {
   const resultsDays = shown.map((_, i) => i).filter((i) => (first + i) % DAYS_PER_QUARTER === 0 && i > 0)
   const writeDate = range.days < DAYS_PER_YEAR ? dayAndMonth : monthAndYear
   const dates = [0, 0.25, 0.5, 0.75, 1].map((part) => Math.round(last * part))
+
+  // One day with news is always open. It starts with the one that moved the price most.
+  const newsDays = news?.days.filter((day) => day > first) ?? []
+  const moveOn = (day: number) => Math.abs(closes[day] / closes[day - 1] - 1)
+  const openDay = chosenDay !== null && newsDays.includes(chosenDay)
+    ? chosenDay
+    : newsDays.reduce<number | null>((best, day) => (best === null || moveOn(day) > moveOn(best) ? day : best), null)
+
+  function openNearest(event: MouseEvent<HTMLElement>) {
+    const box = event.currentTarget.getBoundingClientRect()
+    const clicked = first + ((event.clientX - box.left) / box.width) * last
+    setChosenDay(newsDays.reduce((best, day) => (Math.abs(day - clicked) < Math.abs(best - clicked) ? day : best)))
+  }
 
   function choose(item: (typeof ranges)[number]) {
     setRange(item)
@@ -74,16 +91,34 @@ export function ShareChart({ name, closes, round }: Props) {
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path className="share-chart-path" d={path} />
         </svg>
+        {openDay !== null && <span className="share-chart-open" style={{ left: `${toX(openDay - first)}%` }} />}
         {isReading && <span className="share-chart-cursor" style={{ left: `${toX(reading)}%` }} />}
         <span className="share-chart-dot" style={{ left: `${toX(reading)}%`, top: `${toY(shown[reading])}%` }} />
       </div>
+
+      {/* A shortcut for a mouse or a finger. The buttons on the card do the same for everyone else. */}
+      {newsDays.length > 0 && (
+        <div className="share-chart-news" aria-hidden="true" onClick={openNearest}>
+          {newsDays.map((day) => (
+            <span key={day} className={day === openDay ? 'open' : ''} style={{ left: `${toX(day - first)}%` }} />
+          ))}
+        </div>
+      )}
 
       <div className="share-chart-dates" aria-hidden="true">
         {dates.map((i) => (
           <span key={i}>{writeDate.format(dateOfDay(first + i))}</span>
         ))}
       </div>
-      <p className="share-chart-key">Dotted lines mark the days when results came out.</p>
+      <p className="share-chart-key">
+        Dotted lines mark the days when results came out.
+        {newsDays.length > 0 && ' Each dot is a day with news. Choose one to see what it did to the price.'}
+      </p>
+      {news && openDay !== null && (
+        <NewsDay days={newsDays} open={openDay} onOpen={setChosenDay}>
+          {news.explain(openDay)}
+        </NewsDay>
+      )}
     </>
   )
 

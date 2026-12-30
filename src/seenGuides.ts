@@ -6,6 +6,7 @@ const names = {
   reading: 'dalal-street-post-read-a-company',
   asking: 'dalal-street-post-asked-to-compare',
   comparing: 'dalal-street-post-compared',
+  why: 'dalal-street-post-saw-why',
 }
 export type GuideName = keyof typeof names
 

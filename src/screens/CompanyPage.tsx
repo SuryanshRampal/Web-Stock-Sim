@@ -13,6 +13,7 @@ import { closestTo } from '../data/stocks.ts'
 import { DAYS_PER_QUARTER, dateOfDay } from '../engine/calendar.ts'
 import { comingEvents, pastEvents, pastNews, shortName, SURPRISES_SHOWN, type CompanyEvent } from '../engine/companyNews.ts'
 import type { Company } from '../engine/company.ts'
+import { daysWithNews, explainDay } from '../engine/dayMoved.ts'
 import type { Owners } from '../engine/owners.ts'
 import type { Share } from '../engine/shareMarket.ts'
 import { otherCompanies, shareRatios, type ShareRatios } from '../engine/shareRatios.ts'
@@ -26,6 +27,7 @@ import { usePageGuide, type Part } from '../usePageGuide.ts'
 import type { RoundControls } from '../useRound.ts'
 import { AskToCompare } from './AskToCompare.tsx'
 import { CompanyGuide } from './CompanyGuide.tsx'
+import { DayMoved } from './DayMoved.tsx'
 import './CompanyPage.css'
 
 const fullDate = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -117,7 +119,11 @@ export function CompanyPage({ symbol, round }: { symbol: string; round: RoundCon
 
         <section className="company-columns" aria-label="Share price">
           <div {...part('chart')}>
-            <ShareChart name={company.name} closes={share.prices} />
+            <ShareChart
+              name={company.name}
+              closes={share.prices}
+              news={{ days: daysWithNews(world, symbol), explain: (day) => <DayMoved move={explainDay(world, symbol, day)} /> }}
+            />
           </div>
           <Facts facts={facts} part={part('risk')} />
         </section>

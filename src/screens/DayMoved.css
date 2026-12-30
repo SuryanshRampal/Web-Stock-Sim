@@ -1,0 +1,46 @@
+.day-moved {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 1rem 2.5rem;
+  align-items: start;
+  font-size: 0.9375rem;
+}
+
+.day-moved-headline {
+  margin-bottom: 0.35rem;
+  font: 500 1.5rem / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.day-moved-meaning {
+  margin-top: 0.6rem;
+}
+
+.day-moved dl {
+  margin: 0;
+}
+
+.day-moved dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.day-moved dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-moved dl > .day-moved-total {
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .day-moved {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

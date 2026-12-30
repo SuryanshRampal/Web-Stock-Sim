@@ -4,12 +4,16 @@
 import { useEffect, useRef } from 'react'
 import { Change } from '../components/Change.tsx'
 import { ReturnChart } from '../components/ReturnChart.tsx'
+import { whySteps, type WhyStep } from '../data/readingSteps.ts'
 import { dateOfDay } from '../engine/calendar.ts'
 import { allNews } from '../engine/companyNews.ts'
 import { formatNumber, formatPercent, formatRupees } from '../engine/format.ts'
 import { INVESTED_TICKS, type Game } from '../engine/game.ts'
 import { getDay, ROUND_LENGTH } from '../engine/market.ts'
 import { getReport, GOAL } from '../engine/report.ts'
+import { usePageGuide } from '../usePageGuide.ts'
+import { useWasSeen } from '../useWasSeen.ts'
+import { WhyGuide } from './WhyGuide.tsx'
 import { WhyMoved } from './WhyMoved.tsx'
 import './ResultPage.css'
 
@@ -25,6 +29,8 @@ const STORIES = 5 // how many of the round's stories to print
 export function ResultPage({ game, onStart, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const whyRef = useRef<HTMLHeadingElement>(null)
+  const guide = usePageGuide<WhyStep>('why', whySteps[0], useWasSeen(whyRef))
+  const { guided } = guide
 
   // Move the keyboard and screen readers to the new page.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), [])
@@ -39,14 +45,14 @@ export function ResultPage({ game, onStart, onClose }: Props) {
   const fell = holdReturn < 0
   const gap = report.yourReturn - holdReturn
   return (
-    <div className={`result ${fell ? 'night' : 'day'}`} role="dialog" aria-labelledby="result-title">
-      <div className="result-top">
+    <div className={`result ${fell ? 'night' : 'day'}`} role="dialog" aria-labelledby="result-title" data-scroller>
+      <div className="result-top" inert={guided}>
         <p className="result-name">The Dalal Street Post</p>
         <p>Final edition</p>
         <button onClick={onClose}>Back to the desk</button>
       </div>
 
-      <div className="result-page">
+      <div className="result-page" inert={guided}>
         <div className="result-story">
           <h2 id="result-title" ref={headingRef} tabIndex={-1}>
             {describeMarket(holdReturn, holdFall)}
@@ -88,7 +94,8 @@ export function ResultPage({ game, onStart, onClose }: Props) {
         </section>
       </div>
 
-      <WhyMoved game={game} heading={whyRef} />
+      <WhyMoved game={game} heading={whyRef} guide={guide} />
+      {guide.step && <WhyGuide step={guide.step} onStep={guide.setStep} onClose={guide.close} />}
     </div>
   )
 }

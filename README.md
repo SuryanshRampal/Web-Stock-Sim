@@ -10,7 +10,7 @@ It is a simplified model for learning. It isn't investment advice, and it can't 
 
 First-time visitors can start with a short guided practice run on the real trading desk.
 
-1. **Read first.** Each company has its own page with a price chart, ratios, news, dividends, and results and annual reports you can open. You can also put two companies side by side.
+1. **Read first.** Each company has its own page with a price chart, ratios, news, dividends, and results and annual reports you can open. You can also put two companies side by side, and open any day with news to see what it did to the price.
 2. **Trade.** Press play and each second is one trading day, or up to five days at the fastest speed. Every buy and sell costs a 0.1% fee.
 3. **React to news.** Results, dividends and news arrive as the days pass. The clock stops when results come out, so there is time to read them.
 4. **See how you did.** The report card compares you with simply buying every share and holding. The goal is to earn more than that, with a smaller biggest fall along the way.

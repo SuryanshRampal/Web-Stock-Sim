@@ -56,6 +56,7 @@ export interface Story {
   name?: string // the symbol or the sector it is about
   isResult?: boolean
   isDividend?: boolean
+  nextDay?: boolean // it came out in the evening, so prices reacted on the day after
   // How the share, the sector or the whole market moved because of it, in percent.
   // It is null when prices haven't had time to react yet, and for dividends.
   reaction: number | null
@@ -145,7 +146,7 @@ function marketNews({ now, market }: World): Story[] {
     if (rate === before) continue
     stories.push({
       day, headline: `The Reserve Bank ${rate > before ? 'raises' : 'cuts'} its main rate to ${rate}%`,
-      about: 'market', reaction: changeOver(index, day, day + 1),
+      about: 'market', nextDay: true, reaction: changeOver(index, day, day + 1),
     })
   }
   for (let day = 1; day < index.length; day++) {
@@ -170,7 +171,7 @@ function companyNews({ now, market }: World, position: number): Story[] {
   for (let quarter = 4; quarter < quarters.length; quarter++) {
     const day = quarter * DAYS_PER_QUARTER
     stories.push({
-      day, about: 'company', name: symbol, isResult: true, reaction: changeOver(prices, day, day + 1),
+      day, about: 'company', name: symbol, isResult: true, nextDay: true, reaction: changeOver(prices, day, day + 1),
       headline: resultsHeadline(name, quarters[quarter].profit, quarters[quarter - 4].profit, forecasts[quarter]),
     })
   }

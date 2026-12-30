@@ -6,3 +6,7 @@ export type ReadingStep = (typeof readingSteps)[number]
 // The same, for the page that compares two companies.
 export const compareSteps = ['pair', 'growth', 'worth', 'both'] as const
 export type CompareStep = (typeof compareSteps)[number]
+
+// And for the reasons why shares moved, at the end of a round.
+export const whySteps = ['shares', 'parts', 'none'] as const
+export type WhyStep = (typeof whySteps)[number]

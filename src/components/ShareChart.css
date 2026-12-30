@@ -80,6 +80,44 @@
   border-left: 1px dotted color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
+/* The day that is open on the card under the chart. */
+.share-chart-open {
+  position: absolute;
+  top: 0;
+  bottom: -1.375rem; /* down to its mark */
+  border-left: 1px solid color-mix(in srgb, var(--ink) 60%, transparent);
+}
+
+/* A mark for each day with news. The whole strip can be pressed, so nobody has to aim. */
+.share-chart-news {
+  position: relative;
+  height: 2.75rem;
+  margin-right: 3.25rem;
+  cursor: pointer;
+}
+
+.share-chart-news span {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  transition: scale 0.2s var(--smooth);
+}
+
+.share-chart-news span.open {
+  z-index: 1;
+  background: var(--ink);
+  scale: 1.45;
+}
+
+.share-chart-news + .share-chart-dates {
+  margin-top: 0;
+}
+
 .share-chart-cursor {
   position: absolute;
   top: 0;

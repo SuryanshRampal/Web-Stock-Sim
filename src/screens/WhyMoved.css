@@ -1,6 +1,7 @@
 .why {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: start;
   gap: 1.5rem 3rem;
   margin-top: 2.5rem;
   padding: 1.5rem 0 1rem;
@@ -20,12 +21,21 @@
   margin-top: 0.75rem;
 }
 
+/* Looks like a link in the sentence. */
+.why .why-guide {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
 .why-shares {
   margin-top: 1rem;
   border-bottom: 1px solid var(--rule);
 }
 
-.result .why-shares button {
+.why .why-shares button {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -35,15 +45,16 @@
   border: 0;
   border-top: 1px solid var(--rule);
   border-radius: 0;
+  background: none;
   align-items: center;
   text-align: left;
 }
 
-.result .why-shares button:hover {
+.why .why-shares button:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
-.result .why-shares button[aria-pressed='true'] {
+.why .why-shares button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--ink) 11%, transparent);
   font-weight: 600;
 }

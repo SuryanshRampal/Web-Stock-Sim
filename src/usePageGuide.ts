@@ -11,15 +11,16 @@ export interface Part {
   inert: boolean
 }
 
-export function usePageGuide<Step extends string>(name: GuideName, firstStep: Step) {
+// It waits until "ready", for a guide to something that isn't on the screen at first.
+export function usePageGuide<Step extends string>(name: GuideName, firstStep: Step, ready = true) {
   const [step, setStep] = useState<Step | null>(null)
   const guided = step !== null
 
   useEffect(() => {
-    if (hasSeen(name)) return
+    if (!ready || hasSeen(name)) return
     const timer = setTimeout(() => setStep((now) => now ?? firstStep), LOOK_FIRST)
     return () => clearTimeout(timer)
-  }, [name, firstStep])
+  }, [name, firstStep, ready])
 
   return {
     step,

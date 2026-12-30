@@ -7,10 +7,12 @@
 
 import { stocks } from '../data/stocks.ts'
 import { DAYS_PER_QUARTER } from './calendar.ts'
-import { pastNews, shortName, surprise } from './companyNews.ts'
+import type { Company } from './company.ts'
+import { pastNews, shortName, surprise, type Story } from './companyNews.ts'
 import { announcedPayments } from './dividends.ts'
 import { formatRupees } from './format.ts'
 import type { Portfolio } from './portfolio.ts'
+import { explainResult } from './resultReasons.ts'
 import { measureBeta } from './shareMarket.ts'
 import type { World } from './world.ts'
 
@@ -36,6 +38,7 @@ interface NewsDay {
   headline: string
   move: number // what it did to the price, without the market and oil
   result: 'good' | 'bad' | null // how the profit looks at first sight, or null if it isn't about results
+  reason: string | null // why the price moved after results, if it moved enough to need one
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
@@ -85,7 +88,7 @@ export function whyItMoved(world: World, symbol: string, from: number, to: numbe
   const parts: Part[] = [
     { cause: 'market', percent: marketPart, note: marketNote(changeIn(market.index, from, to), beta) },
     ...(usesOil ? [{ cause: 'oil' as const, percent: oilPart, note: `A barrel of oil ${describe(changeIn(market.oil, from, to))}.` }] : []),
-    { cause: 'news', percent: newsPart, note: biggest ? newsNote(biggest.headline, changeIn(prices, biggest.day - 1, biggest.day)) : 'There was none.' },
+    { cause: 'news', percent: newsPart, note: biggest ? newsNote(biggest, changeIn(prices, biggest.day - 1, biggest.day)) : 'There was none.' },
     ...(paid.length > 0 ? [{ cause: 'dividend' as const, percent: dividendPart, note: dividendNote(sum(paid.map(({ rupees }) => rupees))) }] : []),
     { cause: 'none', percent: roundOff(total - marketPart - oilPart - newsPart - dividendPart), note: 'Buying and selling with no news behind it.' },
   ]
@@ -93,23 +96,32 @@ export function whyItMoved(world: World, symbol: string, from: number, to: numbe
   return { symbol, name, total, parts, meaning: explain(name, total, parts, biggest) }
 }
 
+export const BIG_MOVE = 1.5 // percent. Shares move less than this on most ordinary days.
+
+// The day when a story reached the price.
+export const reactionDay = (story: Story) => (story.nextDay ? story.day + 1 : story.day)
+
+// How the results that came out on a day look at first sight.
+export function judge({ quarters }: Company, forecasts: number[], day: number): 'good' | 'bad' {
+  const quarter = day / DAYS_PER_QUARTER
+  const { profit } = quarters[quarter]
+  const outcome = surprise(profit, forecasts[quarter])
+  return outcome === 'beat' || (profit > quarters[quarter - 4].profit && outcome !== 'missed') ? 'good' : 'bad'
+}
+
 // The days when news about this company or its business reached the price. "left" is what
 // each day's move was without the market and oil.
 function newsDays(world: World, position: number, left: number[]): NewsDay[] {
   const company = world.now.companies[position]
-  const { forecasts } = world.market.shares[position]
+  const share = world.market.shares[position]
   return pastNews(world, company.symbol, Infinity).filter(({ about }) => about !== 'market').map((story): NewsDay => {
-    // Results come out in the evening, so the price reacts on the next day.
-    const day = story.isResult ? story.day + 1 : story.day
-    const quarter = story.day / DAYS_PER_QUARTER
-    let result: NewsDay['result'] = null
-    if (story.isResult) {
-      const { profit } = company.quarters[quarter]
-      const outcome = surprise(profit, forecasts[quarter])
-      const grew = profit > company.quarters[quarter - 4].profit
-      result = outcome === 'beat' || (grew && outcome !== 'missed') ? 'good' : 'bad'
+    const day = reactionDay(story)
+    const move = left[day] ?? 0
+    return {
+      day, headline: story.headline, move,
+      result: story.isResult ? judge(company, share.forecasts, story.day) : null,
+      reason: story.isResult && Math.abs(move) * 100 >= BIG_MOVE ? explainResult(company, share, story.day, move > 0) : null,
     }
-    return { day, headline: story.headline, move: left[day] ?? 0, result }
   })
 }
 
@@ -128,8 +140,11 @@ function marketNote(change: number, beta: number): string {
 }
 
 // This is the share's whole move on that day, because the news shows the same number.
-const newsNote = (headline: string, change: number) =>
-  `Biggest: “${headline}”. The price ${change === 0 ? 'hardly moved' : describe(change)} that day.`
+function newsNote({ headline, move, reason }: NewsDay, change: number): string {
+  const note = `Biggest news: “${headline}”. The price ${change === 0 ? 'hardly moved' : describe(change)} that day.`
+  // If the whole market hid the move or turned it around, a reason for it would only confuse.
+  return reason && change * move > 0 && Math.abs(change) >= 1 ? `${note} ${reason}` : note
+}
 
 const dividendNote = (rupees: number) =>
   `${formatRupees(rupees)} a share left the company. Whoever owned the share got it in cash, so it isn’t a loss.`
@@ -168,10 +183,10 @@ function explain(name: string, total: number, parts: Part[], biggest?: NewsDay):
     sentences.push(`${causes[against.cause]} ${against.cause === 'dividend' ? 'took some of it away' : 'pulled the other way'}.`)
   }
   if (biggest?.result === 'good' && biggest.move < -SMALL / 100) {
-    sentences.push('A good result can still push the price down, if people were already expecting it.')
+    sentences.push('A good profit isn’t always enough to lift a price.')
   }
   if (biggest?.result === 'bad' && biggest.move > SMALL / 100) {
-    sentences.push('A poor result can still lift the price, if people feared something worse.')
+    sentences.push('A poor profit doesn’t always pull a price down.')
   }
   return sentences.join(' ')
 }

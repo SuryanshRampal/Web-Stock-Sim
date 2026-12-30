@@ -1,0 +1,40 @@
+.news-day {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--ink);
+}
+
+.news-day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.news-day-top > div {
+  display: flex;
+  gap: 0.5rem;
+  margin-right: -0.5rem;
+}
+
+.news-day-top button {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.3em;
+}
+
+.news-day-top button:hover {
+  text-decoration-color: currentColor;
+}
+
+.news-day-top button[aria-disabled='true'] {
+  color: var(--ink-soft);
+  text-decoration: none;
+  cursor: default;
+}
