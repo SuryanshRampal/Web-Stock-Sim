@@ -8,5 +8,5 @@ export const compareSteps = ['pair', 'growth', 'worth', 'both'] as const
 export type CompareStep = (typeof compareSteps)[number]
 
 // And for the reasons why shares moved, at the end of a round.
-export const whySteps = ['shares', 'parts', 'none'] as const
+export const whySteps = ['shares', 'parts', 'mood'] as const
 export type WhyStep = (typeof whySteps)[number]

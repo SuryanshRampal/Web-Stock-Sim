@@ -1,5 +1,5 @@
-// The front page printed at the end of a round. If shares rose it is the day edition
-// with the bull, and if they fell it is the night edition with the bear.
+// The front page printed at the end of a round. If the player made money it is the day
+// edition with the bull, and if they lost money it is the night edition with the bear.
 
 import { useEffect, useRef } from 'react'
 import { Change } from '../components/Change.tsx'
@@ -41,11 +41,11 @@ export function ResultPage({ game, onStart, onClose }: Props) {
   }
 
   const report = getReport(game)
-  const { holdReturn, holdFall } = report
-  const fell = holdReturn < 0
-  const gap = report.yourReturn - holdReturn
+  const { yourReturn, holdReturn, holdFall } = report
+  const lost = Number(yourReturn.toFixed(2)) < 0
+  const gap = yourReturn - holdReturn
   return (
-    <div className={`result ${fell ? 'night' : 'day'}`} role="dialog" aria-labelledby="result-title" data-scroller>
+    <div className={`result ${lost ? 'night' : 'day'}`} role="dialog" aria-labelledby="result-title" data-scroller>
       <div className="result-top" inert={guided}>
         <p className="result-name">The Dalal Street Post</p>
         <p>Final edition</p>
@@ -55,18 +55,18 @@ export function ResultPage({ game, onStart, onClose }: Props) {
       <div className="result-page" inert={guided}>
         <div className="result-story">
           <h2 id="result-title" ref={headingRef} tabIndex={-1}>
-            {describeMarket(holdReturn, holdFall)}
+            {describeRound(yourReturn, holdReturn)}
           </h2>
           <p className="result-summary">
-            You finished {describeReturn(report.yourReturn)}, {formatNumber(Math.abs(gap))} points{' '}
-            {gap < 0 ? 'behind' : 'ahead of'} buy and hold.
+            If you had split your money equally across all eight shares and left it alone, you’d be {describeReturn(holdReturn)}. That
+            is called buy and hold, and you finished {formatNumber(Math.abs(gap))} points {gap < 0 ? 'behind' : 'ahead of'} it.
           </p>
           <BiggestStories game={game} />
         </div>
 
         <div className="result-picture" aria-hidden="true" />
 
-        <ReturnChart you={game.record.you} hold={game.record.hold} flipped={fell} />
+        <ReturnChart you={game.record.you} hold={game.record.hold} flipped={lost} />
 
         <section className="card" aria-label="Report card">
           <p className={`stamp ${report.verdict.replace(' ', '-')}`}>
@@ -79,7 +79,7 @@ export function ResultPage({ game, onStart, onClose }: Props) {
             </p>
           )}
           <dl>
-            <Row label="Your return" value={formatPercent(report.yourReturn)} />
+            <Row label="Your return" value={formatPercent(yourReturn)} />
             <Row label="Buy and hold" value={formatPercent(holdReturn)} />
             <Row label="Your biggest fall" value={formatPercent(report.biggestFall)} />
             <Row label="Its biggest fall" value={formatPercent(holdFall)} />
@@ -133,16 +133,15 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-// What buying and holding every share would have been like.
-function describeMarket(percent: number, biggestFall: number): string {
-  const size = Math.abs(percent).toFixed(0)
-  if (size === '0') return biggestFall > 10 ? 'Shares went a long way to end up nowhere' : 'Shares went nowhere in six months'
-  if (percent < 0) return `Shares lost ${size}% in six months`
-  return biggestFall > 12 ? `Shares gained ${size}%, but not without a scare` : `Shares gained ${size}% in six months`
+// The player's own result comes first, and then the average of the eight shares.
+function describeRound(you: number, shares: number): string {
+  const [size, sharesSize] = [formatPercent(Math.abs(you)), Math.abs(shares).toFixed(0)]
+  const yours = size === '0.00%' ? 'You ended where you started' : `You ${you < 0 ? 'lost' : 'gained'} ${size}`
+  return `${yours} while shares ${sharesSize === '0' ? 'went nowhere' : `${shares < 0 ? 'fell' : 'rose'} ${sharesSize}%`}`
 }
 
 function describeReturn(percent: number): string {
   const text = formatPercent(Math.abs(percent))
-  if (text === '0.00%') return 'where you started'
+  if (text === '0.00%') return 'back where you started'
   return `${percent < 0 ? 'down' : 'up'} ${text}`
 }

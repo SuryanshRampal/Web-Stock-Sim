@@ -11,11 +11,11 @@ const words: Record<WhyStep, { title: string; text: string }> = {
   },
   parts: {
     title: 'One move, several reasons',
-    text: 'The parts add up to the whole move. Look at the whole market first. If it did most of the work, a gain doesn’t show that you chose well, and a loss doesn’t show that you chose badly.',
+    text: 'The parts add up to the whole move, and the biggest comes first. If the whole market did most of the work, a gain doesn’t show that you chose well, and a loss doesn’t show that you chose badly.',
   },
-  none: {
-    title: 'Sometimes nobody knows',
-    text: 'Prices also move with no news behind them. It happens to real shares all the time, so don’t change your plan for every move.',
+  mood: {
+    title: 'Not every move has news',
+    text: 'People’s mood about a share can change with no event behind it. It happens to real shares all the time, so don’t change your plan for every move.',
   },
 }
 

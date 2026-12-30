@@ -21,6 +21,20 @@ import { dividendInPrice } from './dividends.ts'
 import type { EconomyQuarter, MedicineNews, Surprise } from './economy.ts'
 import { nextRandom, randomBetween, randomWhole, wobble, type RandomSource } from './random.ts'
 
+// Everything that can move a price. The simulator writes down how much each one did, so the
+// report card can give the real reasons once a round is over.
+export type Cause =
+  | 'market' // the mood of the whole market, and interest rates
+  | 'sector' // the mood about all companies in the same business
+  | 'oil'
+  | 'news' // news about the company between results
+  | 'report' // what the results showed
+  | 'outlook' // what the company said about the future on results day
+  | 'early' // guesses about the next results
+  | 'growth' // the profit that everyone expected
+  | 'dividend'
+  | 'mood' // the mood about this share alone
+
 export interface Share extends RandomSource {
   symbol: string
   belief: number // rupees, without the next dividend
@@ -32,6 +46,11 @@ export interface Share extends RandomSource {
   worth: number[] // the real worth at each results day. Keep this from the player.
   coming: { day: number; type: CompanyNews['type']; jump: number } | null // news later this quarter. Keep it from the player.
   news: { day: number; type: CompanyNews['type'] }[] // news so far, oldest first
+  // What moved the price from the first day up to each day, added up. They are logarithms,
+  // because those can be added. Keep this from the player until the round is over.
+  causes: Record<Cause, number>[]
+  waiting: { report: number; outlook: number } // from results that are out, but not in the price yet
+  swing: number // how strongly the share followed the whole market on the last day
 }
 
 export interface ShareMarket extends RandomSource {
@@ -116,6 +135,8 @@ export function openMarket(companies: Company[], { interestRate, oil, oilOutlook
       symbol: company.symbol, belief, mood: ownMood, hints: 0, lean: 0, forecasts: [company.quarters[0].profit],
       prices: [belief * Math.exp(mood * marketSwing(company) + ownMood) + dividendInPrice(company, 0)], worth: [realWorth(company, interestRate)],
       coming: null, news: [], randomState: own.randomState,
+      causes: [{ market: 0, sector: 0, oil: 0, news: 0, report: 0, outlook: 0, early: 0, growth: 0, dividend: 0, mood: 0 }],
+      waiting: { report: 0, outlook: 0 }, swing: marketSwing(company),
     }
   })
   return {
@@ -253,7 +274,8 @@ export function addDay(
     const company = companies[i]
     // If all goes as expected, the company is worth a little more every day.
     const growth = expectedGain(company, share.forecasts.at(-1)!) / DAYS_PER_QUARTER
-    let belief = share.belief * (1 + growth + rateEffect + (share.lean + share.hints) / DAYS_PER_QUARTER)
+    const early = (share.lean + share.hints) / DAYS_PER_QUARTER
+    let belief = share.belief * (1 + growth + rateEffect + early)
     belief *= Math.exp(viewStep * oilSwing(company))
     let { news } = share
     if (share.coming?.day === today) {
@@ -261,9 +283,28 @@ export function addDay(
       news = [...news, { day: today, type: share.coming.type }]
     }
     const ownMood = share.mood * (1 - 1 / habits[company.kind].moodDays) + busyDay(own, habits[company.kind].ownMood) * (0.6 + 0.4 * nerves)
-    const exDividend = belief * Math.exp(mood * marketSwing(company) + sectorMoods[company.kind] + ownMood)
+    const swing = marketSwing(company)
+    const exDividend = belief * Math.exp(mood * swing + sectorMoods[company.kind] + ownMood)
     const price = exDividend + dividendInPrice(company, today)
-    return { ...share, belief, mood: ownMood, news, prices: [...share.prices, price], randomState: own.randomState }
+
+    // Write down what moved the price today.
+    const moved = {
+      market: mood * swing - market.mood * share.swing + rateEffect,
+      sector: sectorMoods[company.kind] - market.sectorMoods[company.kind],
+      oil: viewStep * oilSwing(company),
+      news: share.coming?.day === today ? share.coming.jump : 0,
+      ...share.waiting,
+      early,
+      growth: Math.log(1 + growth + rateEffect + early) - rateEffect - early,
+      mood: ownMood - share.mood,
+    }
+    // Whatever is left is the dividend, which is the only other thing in the price.
+    const dividend = Math.log(price / share.prices.at(-1)!) - Object.values(moved).reduce((total, part) => total + part, 0)
+    const causes = [...share.causes, addCauses(share.causes.at(-1)!, { ...moved, dividend })]
+    return {
+      ...share, belief, mood: ownMood, news, causes, waiting: { report: 0, outlook: 0 }, swing,
+      prices: [...share.prices, price], randomState: own.randomState,
+    }
   })
   const index = [...market.index, trend * Math.exp(mood)]
   return {
@@ -288,12 +329,19 @@ export function publishResults(market: ShareMarket, companies: Company[], intere
       forecasts: [...share.forecasts.slice(0, -1), forecast],
       belief: share.belief * Math.exp(surprise * CATCH_UP),
       mood: share.mood + surprise * OVERDO + talk,
+      waiting: { report: surprise * (CATCH_UP + OVERDO), outlook: talk },
       lean: limit((share.lean + surprise) * LEARNING, BIGGEST_LEAN),
       worth: [...share.worth, realWorth(companies[i], interestRate)],
       randomState: own.randomState,
     }
   })
   return { ...market, shares }
+}
+
+function addCauses(before: Record<Cause, number>, today: Record<Cause, number>): Record<Cause, number> {
+  const total = { ...before }
+  for (const cause of Object.keys(today) as Cause[]) total[cause] += today[cause]
+  return total
 }
 
 // Keeps a number between -most and +most.

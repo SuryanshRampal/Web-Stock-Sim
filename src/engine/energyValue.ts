@@ -24,7 +24,7 @@ function overYear(count: number, amountOf: (index: number) => number, skip = 0):
 
 // ---------- The oil producer ----------
 
-const keeps = ({ oil, gas }: OilWork, prices: OilPrices) => {
+export const keeps = ({ oil, gas }: OilWork, prices: OilPrices) => {
   const { oilSold, gasSold, royalties, extraTax } = sell(oil, gas, prices)
   return oilSold + gasSold - royalties - extraTax
 }

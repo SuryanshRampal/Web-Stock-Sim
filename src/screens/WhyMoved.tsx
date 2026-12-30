@@ -7,8 +7,9 @@ import { whySteps, type WhyStep } from '../data/readingSteps.ts'
 import { stocks } from '../data/stocks.ts'
 import type { Game } from '../engine/game.ts'
 import { getDay } from '../engine/market.ts'
+import { explainMove, reasonNames } from '../engine/realCauses.ts'
 import { worldOn } from '../engine/today.ts'
-import { causeNames, sharesTraded, whyItMoved } from '../engine/whyMoved.ts'
+import { sharesTraded } from '../engine/whyMoved.ts'
 import type { Part } from '../usePageGuide.ts'
 import './WhyMoved.css'
 
@@ -25,7 +26,7 @@ export function WhyMoved({ game, heading, guide }: Props) {
   const shown = bought.length > 0 ? bought : stocks.map(({ symbol }) => symbol)
   const day = getDay(market)
   const world = worldOn(market.game, day)
-  const moves = shown.map((symbol) => whyItMoved(world, symbol, market.opening.day, day))
+  const moves = shown.map((symbol) => explainMove(world, symbol, market.opening.day, day))
   const [chosen, setChosen] = useState(shown[0])
   const { parts, meaning, name, total } = moves.find(({ symbol }) => symbol === chosen)!
 
@@ -60,14 +61,18 @@ export function WhyMoved({ game, heading, guide }: Props) {
           {meaning}
         </p>
         <ul aria-label={`What moved ${name}`}>
-          {parts.map(({ cause, percent, note }) => (
-            <li key={cause} data-part={cause}>
-              <span className="why-cause">{causeNames[cause]}</span>
+          {parts.map(({ reason, percent, notes }) => (
+            <li key={reason} data-part={reason}>
+              <span className="why-cause">{reasonNames[reason]}</span>
               <span className="why-bar" aria-hidden="true">
                 <i className={percent < 0 ? 'down' : ''} style={{ width: `${(Math.abs(percent) / longest) * 50}%` }} />
               </span>
               <Change percent={percent} estimate />
-              <span className="why-note">{note}</span>
+              {notes.map((note) => (
+                <span key={note} className="why-note">
+                  {note}
+                </span>
+              ))}
             </li>
           ))}
           <li className="why-total">
@@ -76,8 +81,8 @@ export function WhyMoved({ game, heading, guide }: Props) {
           </li>
         </ul>
         <p className="why-note">
-          The whole market means every company, not only the eight here. These are estimates from prices and news. Nobody can know every
-          reason, in real life either.
+          The whole market means every company, not only the eight here. These reasons come straight from the simulator. In real life,
+          nobody gets to see them all.
         </p>
       </div>
     </section>
